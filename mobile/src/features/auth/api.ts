@@ -39,3 +39,29 @@ export function logout(body: LogoutRequest): Promise<{ message: string }> {
 export function getMe(): Promise<MeResponse> {
   return apiRequest<MeResponse>('/api/auth/me');
 }
+
+
+export interface StepUpRequest {
+  pin: string;
+  scope: string;
+}
+
+export interface StepUpResponse {
+  message: string;
+  token: string;
+  scope: string;
+  tier: 'T1' | 'T2' | 'T3';
+  expiresAt: number;
+}
+
+/**
+ * FND-08: exchange the caller's PIN for a short-lived, scope-bound step-up token.
+ *
+ * Requires the access token (`auth` defaults to true) because the token is bound
+ * to the current session (`sid`). Backend: POST /auth/step-up in manzu-backend.
+ * The returned token goes in the `x-step-up` header on the retried request.
+ * T3 scopes return APPROVAL_REQUIRED (409) — FND-08 does not issue T3 yet.
+ */
+export function stepUp(body: StepUpRequest): Promise<StepUpResponse> {
+  return apiRequest<StepUpResponse>('/api/auth/step-up', { method: 'POST', body });
+}

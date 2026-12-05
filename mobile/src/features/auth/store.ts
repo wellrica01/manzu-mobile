@@ -9,6 +9,7 @@ import { decodePharmacyToken, isTokenExpired } from '@/lib/jwt';
 
 import * as authApi from './api';
 import { AUTH_FAILED_MESSAGE, SESSION_EXPIRED_MESSAGE, SESSION_REVOKED_MESSAGE } from './messages';
+import { clearStepUpTokens } from './stepUpStore';
 import type { LoginResponse, MeResponse, SessionPharmacy, SessionUser } from './types';
 
 const TOKEN_KEY = 'manzu.pharmacyToken';
@@ -242,7 +243,7 @@ export const useSession = create<SessionState>()((set, get) => ({
     };
     set({ user: session.user, pharmacy: session.pharmacy, ...actor });
     await persistSession(session);
-    if (capChanged) await clearQueryCache().catch(() => undefined);
+    if (capChanged) { clearStepUpTokens(); await clearQueryCache().catch(() => undefined); }
   },
 
   refreshSession: async () => {
@@ -284,7 +285,7 @@ export const useSession = create<SessionState>()((set, get) => ({
           pharmacy: session.pharmacy,
           ...actor,
         });
-        if (capChanged) await clearQueryCache().catch(() => undefined);
+        if (capChanged) { clearStepUpTokens(); await clearQueryCache().catch(() => undefined); }
         return result.token;
       } catch (err) {
         const apiErr = err as { code?: string; status?: number; isNetwork?: boolean };
@@ -329,7 +330,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       );
     }
     set({ ...signedOutState, authMessage: message ?? null });
-    await Promise.allSettled([wipeSecureStorage(), clearQueryCache()]);
+    await Promise.allSettled([wipeSecureStorage(), clearQueryCache(), Promise.resolve(clearStepUpTokens())]);
   },
 
   consumeAuthMessage: () => {
