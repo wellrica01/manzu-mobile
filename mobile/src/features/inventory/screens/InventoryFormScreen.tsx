@@ -1,44 +1,55 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { AlertTriangle, Calendar, CheckCircle, DollarSign, Info, Package, Trash2, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Archive, Calendar, CheckCircle, DollarSign, Info, Package, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
-import { errorMessage } from '@/api/errors';
-import { Button, DateField, EmptyState, Input, Screen, Sheet, Text } from '@/components/ui';
+import { errorMessage, toApiError } from '@/api/errors';
+import { Button, ChipGroup, DateField, EmptyState, Input, Screen, Sheet, Text } from '@/components/ui';
+import { useCan } from '@/features/auth/store';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius } from '@/theme';
 
 import { inventoryKeys } from '../api';
-import { LOW_STOCK_THRESHOLD, daysUntil, isoDate } from '../constants';
-import { useDeleteInventoryItem, useUpsertInventoryItem } from '../hooks';
-import type { CatalogMedication } from '../types';
+import { ADJUST_REASON_CODES, daysUntil, isoDate } from '../constants';
+import { useAdjustStock, useApproveAdjustment, useDeleteInventoryItem, useReceiveStock, useUpsertInventoryItem } from '../hooks';
+import type { AdjustReasonCode, CatalogMedication } from '../types';
 
-type FieldName = 'stock' | 'price' | 'batchNumber' | 'expiryDate';
+type Mode = 'receive' | 'adjust' | 'price';
+
 interface FormState {
-  stock: string;
-  price: string;
+  /** Receive: absolute quantity to add. Adjust: signed delta. */
+  amount: string;
+  reasonCode: AdjustReasonCode;
+  note: string;
   batchNumber: string;
   expiryDate: string;
+  price: string;
 }
 
-/** InventoryForm.jsx validateField. */
-function validate(name: FieldName, form: FormState): string | undefined {
-  switch (name) {
-    case 'stock':
-      return form.stock === '' || Number(form.stock) < 0 ? 'Stock must be 0 or greater' : undefined;
-    case 'price':
-      return !form.price || !(Number(form.price) > 0) ? 'Price must be greater than 0' : undefined;
-    case 'batchNumber':
-      return !form.batchNumber.trim() ? 'Batch number is required' : undefined;
-    case 'expiryDate': {
-      if (!form.expiryDate) return 'Expiry date is required';
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      return new Date(form.expiryDate) < today ? 'Expiry date cannot be in the past' : undefined;
-    }
-  }
+const REASON_OPTIONS = ADJUST_REASON_CODES.map((r) => ({ value: r.value, label: r.label }));
+
+/** InventoryForm.jsx validateField, split by mode. */
+function validateReceive(form: FormState): string | undefined {
+  if (form.amount === '' || Number(form.amount) <= 0) return 'Quantity must be greater than 0';
+  if (!form.batchNumber.trim()) return 'Batch number is required';
+  if (!form.expiryDate) return 'Expiry date is required';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (new Date(form.expiryDate) < today) return 'Expiry date cannot be in the past';
+  return undefined;
+}
+
+function validateAdjust(form: FormState): string | undefined {
+  if (form.amount === '' || Number(form.amount) === 0) return 'Adjustment cannot be zero';
+  if (!Number.isInteger(Number(form.amount))) return 'Adjustment must be a whole number';
+  return undefined;
+}
+
+function validatePrice(form: FormState): string | undefined {
+  if (!form.price || !(Number(form.price) > 0)) return 'Price must be greater than 0';
+  return undefined;
 }
 
 function FormSection({ icon: Icon, title, description, children }: { icon: LucideIcon; title: string; description?: string; children: ReactNode }) {
@@ -80,67 +91,120 @@ export function InventoryFormScreen() {
   return <InventoryForm item={item} />;
 }
 
-// InventoryForm.jsx in "edit" mode (the web always opens it with a catalog row and saves via PATCH upsert).
 function InventoryForm({ item }: { item: CatalogMedication }) {
   const router = useRouter();
   const online = useIsOnline();
+  const canApprove = useCan('inventory.adjust');
+  const receive = useReceiveStock();
+  const adjust = useAdjustStock();
+  const approve = useApproveAdjustment();
   const upsert = useUpsertInventoryItem();
-  const remove = useDeleteInventoryItem();
+  const archive = useDeleteInventoryItem();
+
+  const [mode, setMode] = useState<Mode>('receive');
   const [form, setForm] = useState<FormState>({
-    stock: item.stock != null ? String(item.stock) : '',
-    price: item.price != null ? String(item.price) : '',
+    amount: '',
+    reasonCode: 'COUNT_CORRECTION',
+    note: '',
     batchNumber: item.batchNumber ?? '',
     expiryDate: item.expiryDate ? isoDate(new Date(item.expiryDate)) : '',
+    price: item.price != null ? String(item.price) : '',
   });
-  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  /** Set when adjust returns APPROVAL_REQUIRED: the pending row id. */
+  const [pendingAdjustment, setPendingAdjustment] = useState<number | null>(null);
 
-  const setField = (name: FieldName, value: string) => {
-    const next = { ...form, [name]: value };
-    setForm(next);
-    setErrors((e) => ({ ...e, [name]: validate(name, next) }));
+  const pending = receive.isPending || adjust.isPending || upsert.isPending || approve.isPending;
+
+  const setField = <K extends keyof FormState>(name: K, value: FormState[K]) => {
+    setForm((f) => ({ ...f, [name]: value }));
+    setError(null);
   };
 
-  const stockNum = form.stock === '' ? null : Number(form.stock);
   const days = form.expiryDate ? daysUntil(form.expiryDate) : null;
-  const showValue = !!Number(form.stock) && !!Number(form.price);
+  const showStockValue = mode === 'receive' && Number(form.amount) > 0 && Number(form.price) > 0;
+  const priceDelta = mode === 'price' && item.price ? ((Number(form.price) - item.price) / item.price) * 100 : null;
 
-  const submit = () => {
-    setSubmitError(null);
-    const fields: FieldName[] = ['stock', 'price', 'batchNumber', 'expiryDate'];
-    const nextErrors = Object.fromEntries(fields.map((f) => [f, validate(f, form)])) as Partial<Record<FieldName, string>>;
-    setErrors(nextErrors);
-    if (fields.some((f) => nextErrors[f])) {
-      setSubmitError('Please fix the form errors before submitting');
+  const onSuccess = (msg: string) => {
+    Toast.show({ type: 'success', text1: msg });
+    router.back();
+  };
+  const onError = (err: unknown) => {
+    const e = toApiError(err);
+    // P-10: above the approval threshold the server refuses without moving
+    // stock and returns the pending row id in details. Keep the screen open
+    // and offer the manager an Approve button.
+    if (e.code === 'APPROVAL_REQUIRED') {
+      const details = (e.details ?? {}) as { adjustmentId?: number };
+      setPendingAdjustment(details.adjustmentId ?? null);
+      setError(e.message || 'This adjustment needs a manager to approve it. Stock has not changed.');
       return;
     }
-    upsert.mutate(
+    setError(errorMessage(err));
+  };
+
+  const submitReceive = () => {
+    const v = validateReceive(form);
+    if (v) return setError(v);
+    receive.mutate(
       {
         medicationId: item.medicationId,
-        body: { stock: parseInt(form.stock, 10), price: parseFloat(form.price), batchNumber: form.batchNumber.trim(), expiryDate: form.expiryDate },
+        body: { quantity: parseInt(form.amount, 10), batchNumber: form.batchNumber.trim(), expiryDate: form.expiryDate },
       },
+      { onSuccess: () => onSuccess('Stock received'), onError },
+    );
+  };
+
+  const submitAdjust = () => {
+    const v = validateAdjust(form);
+    if (v) return setError(v);
+    adjust.mutate(
+      {
+        medicationId: item.medicationId,
+        body: { delta: parseInt(form.amount, 10), reasonCode: form.reasonCode, note: form.note.trim() || undefined },
+      },
+      { onSuccess: () => onSuccess('Stock adjusted'), onError },
+    );
+  };
+
+  const submitPrice = () => {
+    const v = validatePrice(form);
+    if (v) return setError(v);
+    // PATCH with price only; stock is undefined so updateOrCreateMedication
+    // skips the stock branch and writes the price. Over-cap changes may 403
+    // on the server; the same APPROVAL_REQUIRED handler surfaces it.
+    upsert.mutate(
+      { medicationId: item.medicationId, body: { stock: item.stock ?? 0, price: parseFloat(form.price), batchNumber: form.batchNumber.trim(), expiryDate: form.expiryDate } },
+      { onSuccess: () => onSuccess('Price updated'), onError },
+    );
+  };
+
+  const doApprove = () => {
+    if (pendingAdjustment == null) return;
+    approve.mutate(
+      { medicationId: item.medicationId, body: { adjustmentId: pendingAdjustment } },
       {
         onSuccess: () => {
-          Toast.show({ type: 'success', text1: 'Inventory updated successfully' });
+          setPendingAdjustment(null);
+          Toast.show({ type: 'success', text1: 'Adjustment approved' });
           router.back();
         },
-        // 403 "Your pharmacy type (...) cannot stock this medication" is shown inline.
-        onError: (err) => setSubmitError(errorMessage(err)),
+        onError,
       },
     );
   };
 
-  const doDelete = () =>
-    remove.mutate(item.medicationId, {
+  const doArchive = () =>
+    archive.mutate(item.medicationId, {
       onSuccess: () => {
-        setConfirmDelete(false);
-        Toast.show({ type: 'success', text1: 'Inventory item deleted successfully' });
+        setConfirmArchive(false);
+        Toast.show({ type: 'success', text1: 'Medication archived' });
         router.back();
       },
       onError: (err) => {
-        setConfirmDelete(false);
-        Toast.show({ type: 'error', text1: errorMessage(err) || 'Failed to delete inventory item' });
+        setConfirmArchive(false);
+        Toast.show({ type: 'error', text1: errorMessage(err) || 'Failed to archive medication' });
       },
     });
 
@@ -155,6 +219,9 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
             ? { bg: colors.yellow50, border: colors.yellow300, fg: colors.yellow900, icon: Info, title: 'Approaching expiry', body: `Expires in ${days} days` }
             : { bg: colors.green50, border: colors.green300, fg: colors.green800, icon: CheckCircle, title: 'Good expiry date', body: `Expires in ${days} days` };
 
+  const submitLabel = mode === 'receive' ? 'Receive Stock' : mode === 'adjust' ? 'Save Adjustment' : 'Update Price';
+  const submit = mode === 'receive' ? submitReceive : mode === 'adjust' ? submitAdjust : submitPrice;
+
   return (
     <Screen edges={['bottom']}>
       <Stack.Screen options={{ title: item.isStocked ? 'Update Inventory' : 'Stock Medication' }} />
@@ -165,155 +232,232 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
             {item.brandName || 'Unknown'}
           </Text>
           <Text size="xs" color={colors.gray600}>
-            <Text size="xs" weight="bold" color={colors.gray600}>
-              Active Substances:
-            </Text>{' '}
-            {item.activeSubstances}
+            <Text size="xs" weight="bold" color={colors.gray600}>Active Substances:</Text> {item.activeSubstances}
           </Text>
           <Text size="xs" color={colors.gray600}>
-            <Text size="xs" weight="bold" color={colors.gray600}>
-              Manufacturer:
-            </Text>{' '}
-            {item.manufacturerName || 'Unknown'}
+            <Text size="xs" weight="bold" color={colors.gray600}>Manufacturer:</Text> {item.manufacturerName || 'Unknown'}
           </Text>
           <Text size="xs" color={colors.gray600}>
-            <Text size="xs" weight="bold" color={colors.gray600}>
-              Form:
-            </Text>{' '}
-            {item.form || 'Not specified'}
+            <Text size="xs" weight="bold" color={colors.gray600}>Form:</Text> {item.form || 'Not specified'}
           </Text>
           <View style={styles.inline}>
-            <Text size="xs" weight="bold" color={colors.gray600}>
-              Regulatory Class:
-            </Text>
+            <Text size="xs" weight="bold" color={colors.gray600}>Regulatory Class:</Text>
             <View style={styles.classPill}>
-              <Text size="xs" color={colors.blue800}>
-                {item.regulatoryClass || 'N/A'}
-              </Text>
+              <Text size="xs" color={colors.blue800}>{item.regulatoryClass || 'N/A'}</Text>
             </View>
           </View>
         </View>
       </FormSection>
 
-      <FormSection icon={DollarSign} title="Stock & Pricing">
-        <View>
+      {item.isStocked ? (
+        <View style={styles.tabs}>
+          <TabButton label="Receive" active={mode === 'receive'} onPress={() => { setMode('receive'); setError(null); }} />
+          <TabButton label="Adjust" active={mode === 'adjust'} onPress={() => { setMode('adjust'); setError(null); }} />
+          <TabButton label="Price" active={mode === 'price'} onPress={() => { setMode('price'); setError(null); }} />
+        </View>
+      ) : null}
+
+      {mode === 'receive' ? (
+        <FormSection icon={DollarSign} title="Stock & Pricing">
+          <View>
+            <Input
+              label="Quantity Received"
+              required
+              value={form.amount}
+              onChangeText={(v) => setField('amount', v.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              placeholder="0"
+              editable={!pending}
+            />
+          </View>
           <Input
-            label="Stock Quantity"
-            required
-            value={form.stock}
-            onChangeText={(v) => setField('stock', v.replace(/\D/g, ''))}
-            keyboardType="number-pad"
-            placeholder="0"
-            error={errors.stock}
-            editable={!upsert.isPending}
+            label="Price per Unit (₦)"
+            value={form.price}
+            onChangeText={(v) => setField('price', v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            editable={!pending}
           />
-          {stockNum !== null ? (
-            <Text size="xs" weight="medium" color={stockNum === 0 ? colors.red600 : stockNum < LOW_STOCK_THRESHOLD ? colors.yellow600 : colors.green600} style={styles.stockHint}>
-              {stockNum === 0 ? 'Out of Stock' : stockNum < LOW_STOCK_THRESHOLD ? 'Low Stock' : 'In Stock'}
-            </Text>
-          ) : null}
-        </View>
-        <Input
-          label="Price per Unit (₦)"
-          required
-          value={form.price}
-          onChangeText={(v) => setField('price', v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          error={errors.price}
-          editable={!upsert.isPending}
-        />
-        {showValue ? (
-          <View style={styles.valueBox}>
-            <Text size="xs" weight="medium" color={colors.gray700}>
-              Total Stock Value:
-            </Text>
-            <Text size="xl" weight="bold" color={colors.green600}>
-              ₦{(parseFloat(form.stock) * parseFloat(form.price)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </Text>
-          </View>
-        ) : null}
-      </FormSection>
-
-      <FormSection icon={Calendar} title="Batch & Expiry Information">
-        <Input
-          label="Batch Number"
-          required
-          value={form.batchNumber}
-          onChangeText={(v) => setField('batchNumber', v)}
-          placeholder="e.g., LOT-2024-001"
-          autoCapitalize="characters"
-          error={errors.batchNumber}
-          editable={!upsert.isPending}
-        />
-        <DateField label="Expiry Date" required value={form.expiryDate} onChange={(v) => setField('expiryDate', v)} minimumDate={new Date()} error={errors.expiryDate} disabled={upsert.isPending} />
-        {expiryTone ? (
-          <View style={[styles.expiryBox, { backgroundColor: expiryTone.bg, borderColor: expiryTone.border }]}>
-            <expiryTone.icon size={16} color={expiryTone.fg} />
-            <View style={styles.flex}>
-              <Text weight="medium" color={expiryTone.fg}>
-                {expiryTone.title}
-              </Text>
-              <Text size="xs" color={expiryTone.fg}>
-                {expiryTone.body}
+          {showStockValue ? (
+            <View style={styles.valueBox}>
+              <Text size="xs" weight="medium" color={colors.gray700}>Total Stock Value:</Text>
+              <Text size="xl" weight="bold" color={colors.green600}>
+                ₦{(parseFloat(form.amount) * parseFloat(form.price)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
             </View>
-          </View>
-        ) : null}
-      </FormSection>
+          ) : null}
+        </FormSection>
+      ) : null}
 
-      {submitError ? (
+      {mode === 'adjust' ? (
+        <FormSection icon={AlertTriangle} title="Stock Adjustment" description="Negative for shrink (damaged, theft, expiry). Positive for corrections.">
+          <Input
+            label="Adjustment (signed)"
+            required
+            value={form.amount}
+            onChangeText={(v) => setField('amount', v.replace(/[^0-9-]/g, '').replace(/(?!^)-/g, ''))}
+            keyboardType="numbers-and-punctuation"
+            placeholder="-5 or 5"
+            editable={!pending}
+          />
+          <View style={styles.field}>
+            <Text weight="medium" color={colors.gray900}>Reason</Text>
+            <ChipGroup options={REASON_OPTIONS} value={form.reasonCode} onChange={(v) => setField('reasonCode', v as AdjustReasonCode)} segmented />
+          </View>
+          <Input
+            label="Note (optional)"
+            value={form.note}
+            onChangeText={(v) => setField('note', v)}
+            placeholder="e.g. 2 broken tablets"
+            editable={!pending}
+          />
+          <View style={styles.note}>
+            <Info size={14} color={colors.blue600} />
+            <Text size="xs" color={colors.blue800} style={styles.flex}>
+              Adjustments above the pharmacy`s approval threshold are sent to a manager. Stock does not change until then.
+            </Text>
+          </View>
+        </FormSection>
+      ) : null}
+
+      {mode === 'price' ? (
+        <FormSection icon={DollarSign} title="Price" description={`Current: ₦${(item.price ?? 0).toFixed(2)}`}>
+          <Input
+            label="New Price (₦)"
+            required
+            value={form.price}
+            onChangeText={(v) => setField('price', v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            editable={!pending}
+          />
+          {priceDelta !== null && Math.abs(priceDelta) > 30 ? (
+            <View style={styles.warn}>
+              <AlertTriangle size={14} color={colors.orange600} />
+              <Text size="xs" color={colors.orange600} style={styles.flex}>
+                This is a {Math.abs(priceDelta).toFixed(0)}% change. Large price changes may need manager approval.
+              </Text>
+            </View>
+          ) : null}
+        </FormSection>
+      ) : null}
+
+      {mode === 'receive' ? (
+        <FormSection icon={Calendar} title="Batch & Expiry Information">
+          <Input
+            label="Batch Number"
+            required
+            value={form.batchNumber}
+            onChangeText={(v) => setField('batchNumber', v)}
+            placeholder="e.g., LOT-2024-001"
+            autoCapitalize="characters"
+            editable={!pending}
+          />
+          <DateField label="Expiry Date" required value={form.expiryDate} onChange={(v) => setField('expiryDate', v)} minimumDate={new Date()} disabled={pending} />
+          {expiryTone ? (
+            <View style={[styles.expiryBox, { backgroundColor: expiryTone.bg, borderColor: expiryTone.border }]}>
+              <expiryTone.icon size={16} color={expiryTone.fg} />
+              <View style={styles.flex}>
+                <Text weight="medium" color={expiryTone.fg}>{expiryTone.title}</Text>
+                <Text size="xs" color={expiryTone.fg}>{expiryTone.body}</Text>
+              </View>
+            </View>
+          ) : null}
+        </FormSection>
+      ) : null}
+
+      {error ? (
         <View style={styles.errorBox} accessibilityRole="alert">
           <AlertTriangle size={16} color={colors.red600} />
-          <Text color={colors.red600} style={styles.flex}>
-            {submitError}
-          </Text>
+          <Text color={colors.red600} style={styles.flex}>{error}</Text>
         </View>
       ) : null}
 
-      <Button title="Update Inventory" loadingTitle="Saving inventory item..." fullWidth size="lg" loading={upsert.isPending} disabled={!online} onPress={submit} />
-      {item.isStocked ? (
-        <Button title="Delete from Inventory" icon={Trash2} variant="ghost" fullWidth disabled={!online || upsert.isPending} onPress={() => setConfirmDelete(true)} />
+      {pendingAdjustment != null ? (
+        canApprove ? (
+          <View style={styles.approvalBox}>
+            <View style={styles.rowBetween}>
+              <ShieldCheck size={16} color={colors.green600} />
+              <Text weight="medium" color={colors.green800} style={styles.flex}>
+                Approve this adjustment as manager?
+              </Text>
+            </View>
+            <Button title="Approve adjustment" variant="gradient" fullWidth loading={approve.isPending} disabled={!online} onPress={doApprove} />
+          </View>
+        ) : (
+          <View style={styles.note}>
+            <Info size={14} color={colors.blue600} />
+            <Text size="xs" color={colors.blue800} style={styles.flex}>
+              This adjustment is waiting for a manager to approve it. Stock has not changed.
+            </Text>
+          </View>
+        )
       ) : null}
+
+      {pendingAdjustment == null ? (
+        <Button title={submitLabel} loadingTitle="Saving..." fullWidth size="lg" loading={pending} disabled={!online} onPress={submit} />
+      ) : null}
+
+      {item.isStocked && pendingAdjustment == null ? (
+        <Button title="Archive Medication" icon={Archive} variant="ghost" fullWidth disabled={!online || pending} onPress={() => setConfirmArchive(true)} />
+      ) : null}
+
       {!online ? (
         <Text size="xs" color={colors.orange600} align="center">
           {"You're offline. Inventory changes are disabled."}
         </Text>
       ) : null}
 
-      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} title="Confirm Delete" locked={remove.isPending}>
+      <Sheet visible={confirmArchive} onClose={() => setConfirmArchive(false)} title="Archive Medication" locked={archive.isPending}>
         <View style={styles.deleteWarn}>
-          <AlertTriangle size={20} color={colors.red600} />
+          <AlertTriangle size={20} color={colors.orange600} />
           <View style={styles.flex}>
-            <Text weight="medium" color={colors.red800}>
-              Are you sure you want to delete this inventory item?
+            <Text weight="medium" color={colors.orange600}>
+              Archive this medication?
             </Text>
-            <Text size="xs" color={colors.red600}>
-              This action cannot be undone.
+            <Text size="xs" color={colors.orange600}>
+              It will disappear from the inventory list. Sales and audit history keep the name. There is no self-service restore yet — contact Manzu support.
             </Text>
           </View>
         </View>
         <View style={styles.actions}>
-          <Button title="Cancel" variant="secondary" style={styles.flex} disabled={remove.isPending} onPress={() => setConfirmDelete(false)} />
-          <Button title="Delete" loadingTitle="Deleting..." variant="destructive" style={styles.flex} loading={remove.isPending} disabled={!online} onPress={doDelete} />
+          <Button title="Cancel" variant="secondary" style={styles.flex} disabled={archive.isPending} onPress={() => setConfirmArchive(false)} />
+          <Button title="Archive" loadingTitle="Archiving..." variant="destructive" style={styles.flex} loading={archive.isPending} disabled={!online} onPress={doArchive} />
         </View>
       </Sheet>
     </Screen>
   );
 }
 
+function TabButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.tab, active && styles.tabActive]} accessibilityRole="button" accessibilityState={{ selected: active }}>
+      <Text size="sm" weight="semibold" color={active ? colors.white : colors.gray700}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   section: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray200, borderRadius: radius.lg, overflow: 'hidden' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.gray50, borderBottomWidth: 1, borderBottomColor: colors.gray200 },
   sectionBody: { padding: 16, gap: 16 },
   medBox: { gap: 4, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gray300, backgroundColor: colors.gray50 },
   classPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: colors.blue100 },
-  stockHint: { position: 'absolute', right: 12, top: 38 },
+  tabs: { flexDirection: 'row', gap: 8 },
+  tab: { flex: 1, paddingVertical: 10, alignItems: 'center', backgroundColor: colors.gray100, borderRadius: radius.lg },
+  tabActive: { backgroundColor: colors.brandBlue },
   valueBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.green200, backgroundColor: colors.green50 },
   expiryBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1 },
   errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.red200, backgroundColor: colors.red50 },
-  deleteWarn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.red200, backgroundColor: colors.red50 },
+  deleteWarn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.orange200, backgroundColor: colors.orange50 },
+  approvalBox: { gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.green200, backgroundColor: colors.green50 },
+  note: { flexDirection: 'row', gap: 6, padding: 8, borderRadius: radius.md, backgroundColor: colors.blue50 },
+  warn: { flexDirection: 'row', gap: 6, padding: 8, borderRadius: radius.md, backgroundColor: colors.orange50 },
+  field: { gap: 6 },
   actions: { flexDirection: 'row', gap: 12 },
 });
