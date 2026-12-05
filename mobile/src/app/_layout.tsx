@@ -20,6 +20,9 @@ import { toastConfig } from '@/components/toast/toastConfig';
 import { useSession } from '@/features/auth/store';
 import { performStepUp, requestStepUp } from '@/features/auth/stepUpStore';
 import { configureNotificationHandler } from '@/features/push/notifications';
+import { DeviceBlocker } from '@/features/devices/DeviceBlocker';
+import { useDeviceBlocker } from '@/features/devices/deviceBlockerStore';
+
 
 void SplashScreen.preventAutoHideAsync();
 bindReactQueryNativeListeners();
@@ -29,6 +32,8 @@ configureApiClient({
   onUnauthorized: () => useSession.getState().refreshSession().then((t) => !!t),
   onStepUpRequired: (scope) => requestStepUp(scope),
   performStepUp: (scope, pin) => performStepUp(scope, pin),
+  onDeviceApprovalRequired: () => useDeviceBlocker.getState().setState('pending'),
+  onDeviceDenied: () => useDeviceBlocker.getState().setState('denied'),
 });
 
 export default function RootLayout() {
@@ -51,6 +56,10 @@ export default function RootLayout() {
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
+        <StatusBar style="dark" />
+        <DeviceBlocker />
+          <Stack screenOptions={{ headerShown: false }}>
+        </Stack>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(app)" />

@@ -1,4 +1,4 @@
-import { Check, ShieldOff, Smartphone, X } from 'lucide-react-native';
+import { Check, Smartphone, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, SectionList, StyleSheet, View } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -6,7 +6,7 @@ import Toast from 'react-native-toast-message';
 import { errorMessage } from '@/api/errors';
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, LoadingState, Screen, Text } from '@/components/ui';
 import { useIsOnline } from '@/lib/network';
-import { colors, radius } from '@/theme';
+import { colors } from '@/theme';
 
 import { useApproveTeamDevice, useDenyTeamDevice, useTeamDevices } from '../hooks';
 import type { TeamDevice } from '../types';

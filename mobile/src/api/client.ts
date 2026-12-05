@@ -47,6 +47,19 @@ interface ClientHooks {
    * in a way the caller should see (APPROVAL_REQUIRED, ACCOUNT_LOCKED, ...).
    */
   performStepUp?: (scope: string, pin: string) => Promise<string | null>;
+  /**
+   * Fired when the server answers 403 DEVICE_APPROVAL_REQUIRED. The device
+   * is known but not trusted yet. The host shows a "waiting for approval"
+   * screen and polls /auth/me; every request from a pending device gets this
+   * code until a manager approves it (middleware/auth.js:358). Informational:
+   * the request still fails and the caller must not retry in a loop.
+   */
+  onDeviceApprovalRequired?: () => void;
+  /**
+   * Fired when the server answers 403 DEVICE_DENIED. A manager (or the user,
+   * on another device) has revoked this device; the host signs out at once.
+   */
+  onDeviceDenied?: () => void;
 }
 
 let hooks: ClientHooks = { getToken: () => null, onUnauthorized: async () => false };
@@ -188,6 +201,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
           result = await doFetch<T>(path, second.options);
         }
       }
+    }
+  }
+
+  // 403 device blockers. Fired for every request from a pending or denied
+  // device, so a retry loop inside apiRequest would be wrong: the host owns
+  // the waiting UI (pending) or the sign-out (denied).
+  if (!result.ok && auth && result.status === 403) {
+    if (result.error.code === 'DEVICE_APPROVAL_REQUIRED') {
+      hooks.onDeviceApprovalRequired?.();
+    } else if (result.error.code === 'DEVICE_DENIED') {
+      hooks.onDeviceDenied?.();
     }
   }
 
