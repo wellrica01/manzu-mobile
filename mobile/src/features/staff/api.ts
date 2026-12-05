@@ -4,6 +4,7 @@ import type {
   AcceptInviteRequest,
   AcceptInviteResponse,
   AddStaffRequest,
+  CreateInviteUserRequest,
   EditStaffRequest,
   InviteCodeResponse,
   InviteStaffResponse,
@@ -33,6 +34,15 @@ export function addStaff(body: AddStaffRequest): Promise<StaffMutationResponse> 
 /** PATCH /auth/users/:id. Now accepts `role`. */
 export function editStaff(userId: number, body: EditStaffRequest): Promise<StaffMutationResponse> {
   return apiRequest<StaffMutationResponse>(`/api/auth/users/${userId}`, { method: 'PATCH', body });
+}
+
+/**
+ * P-06b: create an INVITED user and issue the first code in one call.
+ * Distinct from addStaff (shadow-mode ACTIVE + manager-set PIN) and from
+ * inviteStaff (re-issues a code for an existing user).
+ */
+export function createInvitedStaff(body: CreateInviteUserRequest): Promise<InviteStaffResponse> {
+  return apiRequest<InviteStaffResponse>('/api/auth/users', { method: 'POST', body });
 }
 
 /** Soft-delete (REMOVED) is a suspend with a confirm dialog; the backend keeps the row. */

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   acceptInvite,
   addStaff,
+  createInvitedStaff,
   deleteStaff,
   editStaff,
   getStaff,
@@ -13,7 +14,7 @@ import {
   suspendStaff,
   transferManager,
 } from './api';
-import type { AcceptInviteRequest, EditStaffRequest, TransferManagerRequest } from './types';
+import type { AcceptInviteRequest, EditStaffRequest, TransferManagerRequest, CreateInviteUserRequest } from './types';
 
 export function useStaff() {
   return useQuery({ queryKey: staffKeys.all, queryFn: ({ signal }) => getStaff(signal), meta: { persist: false } });
@@ -28,6 +29,16 @@ function useInvalidateStaff() {
 export function useAddStaff() {
   const onSuccess = useInvalidateStaff();
   return useMutation({ mutationFn: addStaff, onSuccess });
+}
+
+/** P-06b: create INVITED user + first invite code. Code is not cached. */
+export function useCreateInvitedStaff() {
+  const onSuccess = useInvalidateStaff();
+  return useMutation({
+    mutationFn: (body: CreateInviteUserRequest) => createInvitedStaff(body),
+    onSuccess,
+    meta: { persist: false },
+  });
 }
 
 export function useEditStaff() {

@@ -52,6 +52,17 @@ export interface EditStaffRequest {
   role?: AssignableRole;
 }
 
+/**
+ * P-06b: create an INVITED user and issue the first invite code. No PIN —
+ * the invitee sets it at accept time (Doc 2 §5.2). Response reuses
+ * InviteStaffResponse because the code/expiry shape is identical.
+ */
+export interface CreateInviteUserRequest {
+  name: string;
+  email: string;
+  role: AssignableRole;
+}
+
 export interface StaffMutationResponse {
   message: string;
   user: StaffUser;

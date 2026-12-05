@@ -18,3 +18,19 @@ export function staffFormSchema(mode: 'create' | 'edit') {
 }
 
 export type StaffFormValues = z.infer<ReturnType<typeof staffFormSchema>>;
+
+
+
+/**
+ * P-06b: the invite form has no PIN. The invitee sets it at accept time.
+ * Same shape as staffFormSchema('create') minus the PIN field.
+ */
+export function inviteStaffFormSchema() {
+  return z.object({
+    name: z.string().trim().min(1, 'Name is required'),
+    email: z.string().trim().email('Invalid email address'),
+    role: z.enum(ASSIGNABLE_ROLES),
+  });
+}
+
+export type InviteStaffFormValues = z.infer<ReturnType<typeof inviteStaffFormSchema>>;
