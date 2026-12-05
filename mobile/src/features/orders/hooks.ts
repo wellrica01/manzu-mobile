@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { dashboardKeys } from '@/features/dashboard/api';
 import { payoutKeys } from '@/features/payouts/api';
 
-import { bulkUpdateOrders, fetchOrders, getOrder, orderKeys, updateOrderStatus } from './api';
+import { bulkUpdateOrders, fetchOrders, getOrder, orderKeys, revealOrderContact, updateOrderStatus } from './api';
 import type { BulkUpdateOrdersRequest, OrderFilters, OrdersQuery, UpdatableOrderStatus } from './types';
 
 /** Same page size as the web (pagination.limit 20). */
@@ -77,5 +77,18 @@ export function useBulkUpdateOrders() {
   return useMutation({
     mutationFn: (body: BulkUpdateOrdersRequest) => bulkUpdateOrders(body),
     onSettled: invalidate,
+  });
+}
+
+/**
+ * P-03 slice 6: reveal full contact for one order. The result is intentionally
+ * not written to the query cache (`meta.persist: false`, no setQueryData) so the
+ * full phone/email/address never lands on disk. Callers hold the value in
+ * component state and clear it when the screen unmounts or the order changes.
+ */
+export function useRevealOrderContact() {
+  return useMutation({
+    mutationFn: (orderId: number) => revealOrderContact(orderId),
+    meta: { persist: false },
   });
 }

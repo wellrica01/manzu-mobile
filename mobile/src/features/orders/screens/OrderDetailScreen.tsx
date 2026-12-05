@@ -7,13 +7,14 @@ import Toast from 'react-native-toast-message';
 
 import { errorMessage } from '@/api/errors';
 import { Button, ErrorState, RadioRow, Screen, Sheet, Skeleton, Text } from '@/components/ui';
+import { useCan } from '@/features/auth/store';
 import { formatDateTime, formatNairaShort } from '@/lib/format';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius, shadows } from '@/theme';
 
 import { ConfirmStatusSheet } from '../components/ConfirmStatusSheet';
 import { DETAIL_CANCEL_REASONS, STATUS_LABELS, STATUS_OPTIONS, dialogCapitalize, statusOptionsFor } from '../constants';
-import { useOrder, useUpdateOrderStatus } from '../hooks';
+import { useOrder, useRevealOrderContact, useUpdateOrderStatus } from '../hooks';
 import type { OrderDetail, UpdatableOrderStatus } from '../types';
 
 function isImageFile(url: string | null | undefined): boolean {
@@ -73,7 +74,10 @@ export function OrderDetailScreen() {
     <>
       <Stack.Screen options={{ title: query.data?.sn ? `Order #${query.data.sn}` : 'Order Details' }} />
       {query.data ? (
-        <OrderDetailBody order={query.data} dataUpdatedAt={query.dataUpdatedAt} refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        // key={order.id}: remount the body when the order changes, which
+        // discards the revealed-contact state. Replaces a setState-in-effect
+        // reset (React 19 set-state-in-effect lint).
+        <OrderDetailBody key={query.data.id} order={query.data} dataUpdatedAt={query.dataUpdatedAt} refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
       ) : (
         <Screen edges={[]}>
           {query.isError ? (
@@ -95,11 +99,17 @@ function OrderDetailBody({ order, dataUpdatedAt, refreshing, onRefresh }: { orde
   const router = useRouter();
   const online = useIsOnline();
   const mutation = useUpdateOrderStatus();
+  const reveal = useRevealOrderContact();
+  const canReveal = useCan('orders.contact.reveal');
   // Web: placeholder for CONFIRMED orders, otherwise preselect the current status.
   const [status, setStatus] = useState<UpdatableOrderStatus | ''>(order.status === 'CONFIRMED' ? '' : (order.status as UpdatableOrderStatus));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPrescription, setShowPrescription] = useState(false);
+  // P-03 slice 6: full contact from the reveal endpoint, held in component
+  // state only. Never written to React Query; the parent keys this component
+  // on order.id so the state is discarded when the order changes.
+  const [revealed, setRevealed] = useState<{ phone?: string; email?: string; address?: string }>({});
 
   const deliveryMethod = order.deliveryMethod?.toLowerCase();
   const options = statusOptionsFor(order.deliveryMethod);
@@ -107,6 +117,46 @@ function OrderDetailBody({ order, dataUpdatedAt, refreshing, onRefresh }: { orde
   const OriginalIcon = original?.icon;
   const badgeColor = original?.color ?? colors.warning;
   const totalItems = order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0;
+
+  const contactMasked = order.contactMasked === true;
+  const phone = revealed.phone ?? order.phone;
+  const email = revealed.email ?? order.email;
+  const address = revealed.address ?? order.address;
+  const revealPending = reveal.isPending;
+
+  const doReveal = (then?: (res: { phone: string | null; email: string | null; address: string | null }) => void) => {
+    reveal.mutate(order.id, {
+      onSuccess: (res) => {
+        setRevealed({
+          phone: res.phone ?? undefined,
+          email: res.email ?? undefined,
+          address: res.address ?? undefined,
+        });
+        then?.(res);
+      },
+      onError: (err) => {
+        Toast.show({ type: 'error', text1: errorMessage(err) || 'Could not reveal contact' });
+      },
+    });
+  };
+
+  const callPhone = () => {
+    if (!phone) return;
+    if (contactMasked && !revealed.phone) {
+      doReveal((res) => { if (res.phone) void Linking.openURL(`tel:${res.phone}`); });
+      return;
+    }
+    void Linking.openURL(`tel:${phone}`);
+  };
+
+  const openWhatsApp = () => {
+    if (!phone) return;
+    if (contactMasked && !revealed.phone) {
+      doReveal((res) => { if (res.phone) void Linking.openURL(whatsappUrl(res.phone)); });
+      return;
+    }
+    void Linking.openURL(whatsappUrl(phone));
+  };
 
   const confirmTitle = `${status === 'CANCELLED' ? 'Cancel' : 'Update'} Order`;
   const confirmMessage =
@@ -136,6 +186,11 @@ function OrderDetailBody({ order, dataUpdatedAt, refreshing, onRefresh }: { orde
       },
     );
   };
+
+  // STAFF/TECHNICIAN never see the tap targets; the server drops the capability
+  // and returns a masked value they can read but not act on.
+  const showContactActions = !!phone && (!contactMasked || (canReveal && !revealPending));
+  const showRevealSpinner = contactMasked && canReveal && revealPending;
 
   return (
     <Screen edges={[]} dataUpdatedAt={dataUpdatedAt} refreshing={refreshing} onRefresh={onRefresh}>
@@ -225,21 +280,46 @@ function OrderDetailBody({ order, dataUpdatedAt, refreshing, onRefresh }: { orde
 
       <Section icon={User} title="Customer Information">
         <InfoRow icon={User} label="Name" value={order.name || 'N/A'} />
-        {order.phone ? (
+        {phone ? (
           <>
-            <InfoRow icon={Phone} label="Phone" value={order.phone} />
-            <View style={styles.contactRow}>
-              <Button title="Call" icon={Phone} variant="outline" size="sm" style={styles.flex} onPress={() => void Linking.openURL(`tel:${order.phone}`)} />
-              <Button title="WhatsApp" icon={MessageCircle} variant="outline" size="sm" style={styles.flex} onPress={() => void Linking.openURL(whatsappUrl(order.phone ?? ''))} />
-            </View>
+            <InfoRow
+              icon={Phone}
+              label={contactMasked && !revealed.phone ? 'Phone (tap to reveal)' : 'Phone'}
+              value={phone}
+              onPress={contactMasked && !revealed.phone ? () => doReveal() : undefined}
+            />
+            {showContactActions ? (
+              <View style={styles.contactRow}>
+                <Button title="Call" icon={Phone} variant="outline" size="sm" style={styles.flex} loading={showRevealSpinner} onPress={callPhone} />
+                <Button title="WhatsApp" icon={MessageCircle} variant="outline" size="sm" style={styles.flex} loading={showRevealSpinner} onPress={openWhatsApp} />
+              </View>
+            ) : null}
           </>
         ) : null}
-        {order.email ? <InfoRow icon={Mail} label="Email" value={order.email} onPress={() => void Linking.openURL(`mailto:${order.email}`)} /> : null}
+        {email ? (
+          <InfoRow
+            icon={Mail}
+            label={contactMasked && !revealed.email ? 'Email (tap to reveal)' : 'Email'}
+            value={email}
+            onPress={
+              contactMasked && !revealed.email
+                ? () => doReveal()
+                : () => void Linking.openURL(`mailto:${email}`)
+            }
+          />
+        ) : null}
       </Section>
 
       <Section icon={deliveryMethod === 'pickup' ? Home : Truck} title="Delivery Information">
         <InfoRow icon={MapPin} label="Method" value={dialogCapitalize(order.deliveryMethod)} />
-        {deliveryMethod !== 'pickup' && order.address ? <InfoRow icon={MapPin} label="Delivery Address" value={order.address} /> : null}
+        {deliveryMethod !== 'pickup' && address ? (
+          <InfoRow
+            icon={MapPin}
+            label={contactMasked && !revealed.address ? 'Delivery Address (tap to reveal)' : 'Delivery Address'}
+            value={address}
+            onPress={contactMasked && !revealed.address ? () => doReveal() : undefined}
+          />
+        ) : null}
         <InfoRow icon={Calendar} label="Order Date" value={formatDateTime(order.createdAt)} />
       </Section>
 

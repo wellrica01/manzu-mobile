@@ -7,6 +7,7 @@ import type {
   OrderFilters,
   OrdersQuery,
   OrdersResponse,
+  RevealOrderContactResponse,
   UpdateOrderStatusRequest,
   UpdateOrderStatusResponse,
 } from './types';
@@ -32,4 +33,13 @@ export function updateOrderStatus(orderId: number, body: UpdateOrderStatusReques
 
 export function bulkUpdateOrders(body: BulkUpdateOrdersRequest): Promise<BulkUpdateOrdersResponse> {
   return apiRequest<BulkUpdateOrdersResponse>('/api/pharmacy/orders/bulk', { method: 'PATCH', body });
+}
+
+/**
+ * P-03 slice 6: the only path that returns the full phone/email/address.
+ * Requires orders.contact.reveal; the server writes order.contact.revealed.
+ * Not cached — the result stays in component state, never in React Query.
+ */
+export function revealOrderContact(orderId: number): Promise<RevealOrderContactResponse> {
+  return apiRequest<RevealOrderContactResponse>(`/api/pharmacy/orders/${orderId}/reveal-contact`, { method: 'POST' });
 }

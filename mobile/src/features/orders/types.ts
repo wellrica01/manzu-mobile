@@ -58,18 +58,35 @@ export interface OrderSummary {
   /** Per-pharmacy serial number (position in getAllOrderIds). */
   sn?: number;
   name: string | null;
+  /**
+   * P-03 slice 6: for STAFF/TECHNICIAN the server returns a masked value
+   * (e.g. "0803***4567"); for PHARMACIST/MANAGER it is the full number.
+   * The `contactMasked` flag discriminates the two.
+   */
   phone: string | null;
+  /** Masked like "ab***@domain.com" for STAFF/TECHNICIAN. */
   email: string | null;
   createdAt: string;
   trackingCode: string | null;
   userIdentifier: string;
   deliveryMethod: DeliveryMethod | null;
+  /** Masked like "***, Ikeja, Lagos" for STAFF/TECHNICIAN. */
   address: string | null;
+  /** True when the server masked phone/email/address for this caller. */
+  contactMasked?: boolean;
   status: OrderStatus;
   totalPrice: number;
   pharmacyAmount: number | null;
   prescription: OrderPrescription | null;
   items: OrderListItem[];
+}
+
+/** POST /api/pharmacy/orders/:orderId/reveal-contact. Requires orders.contact.reveal. */
+export interface RevealOrderContactResponse {
+  orderId: number;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
 }
 
 export interface Pagination {
