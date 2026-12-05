@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { StepUpSheet } from '@/features/auth/StepUpSheet';
 
 import { useSessionValidation } from '@/features/auth/hooks';
 import { useNotificationObserver, usePushRegistration } from '@/features/push/hooks';
@@ -25,6 +26,7 @@ export default function AppLayout() {
       <Stack.Screen name="payment" options={{ title: 'Payment' }} />
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="staff" options={{ title: 'Staff' }} />
+      <StepUpSheet />
     </Stack>
   );
 }

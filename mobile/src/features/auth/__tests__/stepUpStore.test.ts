@@ -1,7 +1,17 @@
-import { clearStepUpTokens, getStepUpToken, setStepUpToken } from '../stepUpStore';
+import { clearStepUpTokens, getStepUpToken, performStepUp, setStepUpToken } from '../stepUpStore';
+
+jest.mock('../api', () => ({
+  stepUp: jest.fn(),
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { stepUp: mockedStepUp } = require('../api') as { stepUp: jest.Mock };
 
 describe('stepUpStore', () => {
-  beforeEach(() => clearStepUpTokens());
+  beforeEach(() => {
+    clearStepUpTokens();
+    mockedStepUp.mockReset();
+  });
 
   it('returns a stored, unexpired token by scope', () => {
     setStepUpToken({ token: 't1', scope: 'inventory.adjust', tier: 'T1', expiresAt: Date.now() + 60_000 });
@@ -30,5 +40,20 @@ describe('stepUpStore', () => {
     clearStepUpTokens();
     expect(getStepUpToken('s1')).toBeNull();
     expect(getStepUpToken('s2')).toBeNull();
+  });
+
+  it('performStepUp stores the token on success', async () => {
+    mockedStepUp.mockResolvedValueOnce({ token: 'st-1', scope: 'manager.transfer', tier: 'T2', expiresAt: Date.now() + 60_000, message: 'ok' });
+    const token = await performStepUp('manager.transfer', '123456');
+    expect(token).toBe('st-1');
+    expect(getStepUpToken('manager.transfer')).toBe('st-1');
+    expect(mockedStepUp).toHaveBeenCalledWith({ pin: '123456', scope: 'manager.transfer' });
+  });
+
+  it('performStepUp returns null when the exchange fails', async () => {
+    mockedStepUp.mockRejectedValueOnce(new Error('APPROVAL_REQUIRED'));
+    const token = await performStepUp('manager.transfer', '123456');
+    expect(token).toBeNull();
+    expect(getStepUpToken('manager.transfer')).toBeNull();
   });
 });

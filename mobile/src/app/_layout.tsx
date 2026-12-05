@@ -18,6 +18,7 @@ import { configureApiClient } from '@/api/client';
 import { bindReactQueryNativeListeners, persistOptions, queryClient } from '@/api/queryClient';
 import { toastConfig } from '@/components/toast/toastConfig';
 import { useSession } from '@/features/auth/store';
+import { performStepUp, requestStepUp } from '@/features/auth/stepUpStore';
 import { configureNotificationHandler } from '@/features/push/notifications';
 
 void SplashScreen.preventAutoHideAsync();
@@ -26,6 +27,8 @@ configureNotificationHandler();
 configureApiClient({
   getToken: () => useSession.getState().token,
   onUnauthorized: () => useSession.getState().refreshSession().then((t) => !!t),
+  onStepUpRequired: (scope) => requestStepUp(scope),
+  performStepUp: (scope, pin) => performStepUp(scope, pin),
 });
 
 export default function RootLayout() {

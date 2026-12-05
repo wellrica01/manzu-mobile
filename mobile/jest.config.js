@@ -14,7 +14,11 @@ module.exports = {
       displayName: 'components',
       preset: 'jest-expo',
       testMatch: ['<rootDir>/src/**/__tests__/**/*.test.tsx'],
-      moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+      moduleNameMapper: {
+        '^@/(.*)$': '<rootDir>/src/$1',
+        '^lucide-react-native$':
+          '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
+      },
     },
   ],
 };

@@ -15,12 +15,33 @@ export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   responseType?: 'json' | 'text';
+  /**
+   * Scope to request when the server answers 403 STEP_UP_REQUIRED.
+   * Declared by the caller because the middleware's 403 body does not carry it
+   * (manzu-backend/src/core/authz/require-stepup.js:143). Only the routes that
+   * call requireStepUp(scope) need this; today that is manager.transfer.
+   */
+  stepUpScope?: string;
+  /** Set internally on the retry after a successful step-up. Do not set by hand. */
+  stepUpToken?: string;
 }
 
 interface ClientHooks {
   getToken: () => string | null;
   /** Attempt refresh. Resolves true if a new access token is now available. */
   onUnauthorized: () => Promise<boolean>;
+  /**
+   * Ask the host to collect the caller's PIN for this scope.
+   * Resolves the PIN, or null if the user cancelled.
+   * The host shows the reconfirm sheet; the client never renders UI itself.
+   */
+  onStepUpRequired?: (scope: string) => Promise<string | null>;
+  /**
+   * Exchange a PIN for a step-up token and persist it in the host's store.
+   * Resolves the token to send in x-step-up, or null when the exchange failed
+   * in a way the caller should see (APPROVAL_REQUIRED, ACCOUNT_LOCKED, ...).
+   */
+  performStepUp?: (scope: string, pin: string) => Promise<string | null>;
 }
 
 let hooks: ClientHooks = { getToken: () => null, onUnauthorized: async () => false };
@@ -64,6 +85,7 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
   if (appVersion) headers['X-App-Version'] = appVersion;
   const deviceId = await getDeviceId();
   if (deviceId) headers['X-Device-Id'] = deviceId;
+  if (options.stepUpToken) headers['x-step-up'] = options.stepUpToken;
 
   const controller = new AbortController();
   let timedOut = false;
@@ -108,6 +130,15 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
   return { ok: true, value: (options.responseType === 'text' ? text : parsed) as T };
 }
 
+async function tryStepUp(scope: string, options: RequestOptions): Promise<{ ok: true; options: RequestOptions } | { ok: false }> {
+  if (!hooks.onStepUpRequired || !hooks.performStepUp) return { ok: false };
+  const pin = await hooks.onStepUpRequired(scope);
+  if (!pin) return { ok: false };
+  const token = await hooks.performStepUp(scope, pin);
+  if (!token) return { ok: false };
+  return { ok: true, options: { ...options, stepUpToken: token } };
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   assertAllowedPath(path);
   if (!API_BASE_URL) {
@@ -125,6 +156,31 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       const refreshed = await hooks.onUnauthorized();
       if (refreshed) {
         result = await doFetch<T>(path, options);
+      }
+    }
+  }
+
+  // 403 STEP_UP_REQUIRED / STEP_UP_INVALID on a route whose caller declared a
+  // stepUpScope: collect the PIN, exchange it for a step-up token, retry once.
+  // STEP_UP_INVALID after the retry reopens the sheet exactly once (the token
+  // was rejected: expired, wrong scope, session changed, or a T3 replay).
+  // APPROVAL_REQUIRED (T3 not yet issuable) and ACCOUNT_LOCKED surface to the
+  // caller from performStepUp and are never retried here.
+  if (
+    !result.ok &&
+    auth &&
+    result.status === 403 &&
+    options.stepUpScope &&
+    (result.error.code === 'STEP_UP_REQUIRED' || result.error.code === 'STEP_UP_INVALID')
+  ) {
+    const first = await tryStepUp(options.stepUpScope, options);
+    if (first.ok) {
+      result = await doFetch<T>(path, first.options);
+      if (!result.ok && result.error.code === 'STEP_UP_INVALID') {
+        const second = await tryStepUp(options.stepUpScope, first.options);
+        if (second.ok) {
+          result = await doFetch<T>(path, second.options);
+        }
       }
     }
   }
