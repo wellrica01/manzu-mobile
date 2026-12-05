@@ -1,116 +1,152 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Banknote, Calendar, CreditCard, FileText, Package, Receipt } from 'lucide-react-native';
+import { AlertTriangle, Banknote, Calendar, CreditCard, FileText, Package, Receipt } from 'lucide-react-native';
+import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
 import { Button, Sheet, Text } from '@/components/ui';
-import { useSession } from '@/features/auth/store';
+import { useCan, useSession } from '@/features/auth/store';
 import { formatNairaShort } from '@/lib/format';
 import { colors, gradients, radius } from '@/theme';
 
 import type { Sale } from '../types';
 import { itemCount, receiptText, saleItems } from '../utils';
+import { VoidSaleSheet } from './VoidSaleSheet';
 
 // sales-history/page.jsx SaleDetailsModal, built from the list row (GET /sales/:saleId has no route, PLAN.md B7).
 export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose: () => void }) {
   const pharmacyName = useSession((s) => s.pharmacy?.name);
+  const canVoid = useCan('pos.void');
+  const [voidOpen, setVoidOpen] = useState(false);
   if (!sale) return null;
   const items = saleItems(sale);
   const MethodIcon = sale.paymentMethod === 'CASH' ? Banknote : CreditCard;
+  const isVoided = sale.status === 'VOIDED';
+  const isRefunded = sale.status === 'REFUNDED';
 
   return (
-    <Sheet visible onClose={onClose}>
-      <LinearGradient colors={gradients.brandText} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.header}>
-        <Receipt size={22} color={colors.white} />
-        <View>
-          <Text size="lg" weight="bold" color={colors.white}>
-            Sale Details
-          </Text>
-          <Text size="xs" color="rgba(255,255,255,0.8)">
-            Transaction #{sale.id}
-          </Text>
-        </View>
-      </LinearGradient>
-
-      <View style={styles.infoRow}>
-        <View style={styles.info}>
-          <View style={styles.row}>
-            <Calendar size={14} color={colors.gray600} />
-            <Text size="xs" color={colors.gray600}>
-              Date & Time
+    <>
+      <Sheet visible={!voidOpen} onClose={onClose}>
+        <LinearGradient colors={gradients.brandText} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.header}>
+          <Receipt size={22} color={colors.white} />
+          <View>
+            <Text size="lg" weight="bold" color={colors.white}>
+              Sale Details
+            </Text>
+            <Text size="xs" color="rgba(255,255,255,0.8)">
+              Transaction #{sale.receiptNo ?? sale.id}
             </Text>
           </View>
-          <Text weight="semibold" color={colors.gray900}>
-            {new Date(sale.createdAt).toLocaleString()}
-          </Text>
-        </View>
-        <View style={styles.info}>
-          <View style={styles.row}>
-            <MethodIcon size={14} color={colors.gray600} />
-            <Text size="xs" color={colors.gray600}>
-              Payment Method
+        </LinearGradient>
+
+        {isVoided || isRefunded ? (
+          <View style={styles.notice}>
+            <AlertTriangle size={16} color={colors.orange600} />
+            <Text size="sm" weight="medium" color={colors.orange600} style={styles.flex}>
+              {isVoided ? 'This sale was voided.' : 'This sale was refunded.'}
             </Text>
           </View>
-          <Text weight="semibold" color={colors.gray900}>
-            {sale.paymentMethod}
-          </Text>
-        </View>
-      </View>
+        ) : null}
 
-      <View style={styles.items}>
-        <View style={styles.row}>
-          <Package size={16} color={colors.brandBlue} />
-          <Text weight="semibold" color={colors.gray900}>
-            Items Sold
-          </Text>
-        </View>
-        {items.length === 0 ? (
-          <Text size="xs" color={colors.gray500}>
-            No item details were saved for this sale.
-          </Text>
-        ) : (
-          items.map((item, idx) => (
-            <View key={`${item.medicationId}-${idx}`} style={styles.line}>
-              <View style={styles.flex}>
-                <Text weight="medium" color={colors.gray900} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text size="xs" color={colors.gray600}>
-                  Qty: {item.quantity} × {formatNairaShort(item.price)}
-                </Text>
-              </View>
-              <Text weight="semibold" color={colors.gray900}>
-                {formatNairaShort(item.quantity * item.price)}
+        <View style={styles.infoRow}>
+          <View style={styles.info}>
+            <View style={styles.row}>
+              <Calendar size={14} color={colors.gray600} />
+              <Text size="xs" color={colors.gray600}>
+                Date & Time
               </Text>
             </View>
-          ))
-        )}
-      </View>
+            <Text weight="semibold" color={colors.gray900}>
+              {new Date(sale.createdAt).toLocaleString()}
+            </Text>
+          </View>
+          <View style={styles.info}>
+            <View style={styles.row}>
+              <MethodIcon size={14} color={colors.gray600} />
+              <Text size="xs" color={colors.gray600}>
+                Payment Method
+              </Text>
+            </View>
+            <Text weight="semibold" color={colors.gray900}>
+              {sale.paymentMethod}
+            </Text>
+          </View>
+        </View>
 
-      <View style={styles.total}>
-        <Text size="base" weight="semibold" color={colors.gray900}>
-          Total Amount
-        </Text>
-        <Text size="2xl" weight="bold" color={colors.primary}>
-          {formatNairaShort(sale.total)}
-        </Text>
-      </View>
+        <View style={styles.items}>
+          <View style={styles.row}>
+            <Package size={16} color={colors.brandBlue} />
+            <Text weight="semibold" color={colors.gray900}>
+              Items Sold
+            </Text>
+          </View>
+          {items.length === 0 ? (
+            <Text size="xs" color={colors.gray500}>
+              No item details were saved for this sale.
+            </Text>
+          ) : (
+            items.map((item, idx) => (
+              <View key={`${item.medicationId}-${idx}`} style={styles.line}>
+                <View style={styles.flex}>
+                  <Text weight="medium" color={colors.gray900} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text size="xs" color={colors.gray600}>
+                    Qty: {item.quantity} × {formatNairaShort(item.price)}
+                  </Text>
+                </View>
+                <Text weight="semibold" color={colors.gray900}>
+                  {formatNairaShort(item.quantity * item.price)}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
 
-      <View style={styles.summary}>
-        <SummaryCell label="Items" value={String(itemCount(items))} bg={colors.blue50} fg={colors.blue600} />
-        <SummaryCell label="Revenue" value={formatNairaShort(sale.total)} bg={colors.green50} fg={colors.green600} />
-        <SummaryCell label="Products" value={String(items.length)} bg={colors.purple50} fg={colors.purple600} />
-      </View>
+        <View style={styles.total}>
+          <Text size="base" weight="semibold" color={colors.gray900}>
+            Total Amount
+          </Text>
+          <Text size="2xl" weight="bold" color={colors.primary}>
+            {formatNairaShort(sale.total)}
+          </Text>
+        </View>
 
-      <View style={styles.actions}>
-        <Button
-          title="Share Receipt"
-          icon={FileText}
-          style={[styles.flex, { backgroundColor: colors.brandBlue }]}
-          onPress={() => void Share.share({ title: `Receipt #${sale.id}`, message: receiptText({ ...sale, items }, pharmacyName) })}
-        />
-        <Button title="Close" variant="secondary" style={styles.flex} onPress={onClose} />
-      </View>
-    </Sheet>
+        <View style={styles.summary}>
+          <SummaryCell label="Items" value={String(itemCount(items))} bg={colors.blue50} fg={colors.blue600} />
+          <SummaryCell label="Revenue" value={formatNairaShort(sale.total)} bg={colors.green50} fg={colors.green600} />
+          <SummaryCell label="Products" value={String(items.length)} bg={colors.purple50} fg={colors.purple600} />
+        </View>
+
+        {sale.status === 'COMPLETED' && canVoid ? (
+          <Button
+            title="Void sale"
+            icon={AlertTriangle}
+            variant="destructive"
+            fullWidth
+            onPress={() => setVoidOpen(true)}
+          />
+        ) : null}
+
+        <View style={styles.actions}>
+          <Button
+            title="Share Receipt"
+            icon={FileText}
+            style={[styles.flex, { backgroundColor: colors.brandBlue }]}
+            onPress={() => void Share.share({ title: `Receipt #${sale.receiptNo ?? sale.id}`, message: receiptText({ ...sale, items }, pharmacyName) })}
+          />
+          <Button title="Close" variant="secondary" style={styles.flex} onPress={onClose} />
+        </View>
+      </Sheet>
+
+      <VoidSaleSheet
+        sale={voidOpen ? sale : null}
+        onClose={() => setVoidOpen(false)}
+        onVoided={() => {
+          setVoidOpen(false);
+          onClose();
+        }}
+      />
+    </>
   );
 }
 
@@ -139,4 +175,5 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', gap: 8 },
   cell: { flex: 1, alignItems: 'center', gap: 2, padding: 8, borderRadius: radius.lg },
   actions: { flexDirection: 'row', gap: 12 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.orange200, backgroundColor: colors.orange50 },
 });
