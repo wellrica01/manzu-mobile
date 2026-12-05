@@ -37,6 +37,25 @@ export function stockBadge(item: Pick<CatalogMedication, 'isStocked' | 'stock'>)
   return { label: 'In Stock', bg: colors.green100, fg: colors.green800 };
 }
 
+/**
+ * P-10: reason codes for POST /medications/:id/adjust. The server rejects
+ * anything else. RECEIVED is here for completeness; the explicit receive
+ * route uses a positive delta and does not ask for it.
+ */
+export const ADJUST_REASON_CODES = [
+  { value: 'RECEIVED', label: 'Received' },
+  { value: 'DAMAGED', label: 'Damaged' },
+  { value: 'EXPIRED', label: 'Expired' },
+  { value: 'THEFT', label: 'Theft' },
+  { value: 'COUNT_CORRECTION', label: 'Count correction' },
+  { value: 'RETURNED', label: 'Returned' },
+] as const;
+
+export const ADJUST_REASON_LABEL: Record<string, string> = Object.fromEntries(
+  ADJUST_REASON_CODES.map((r) => [r.value, r.label]),
+);
+
+
 export function daysUntil(date: string | Date): number {
   return Math.ceil((new Date(date).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }

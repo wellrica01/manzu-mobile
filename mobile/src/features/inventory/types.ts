@@ -94,6 +94,38 @@ export interface UpsertInventoryResponse {
   };
 }
 
+/**
+ * P-10: explicit stock operations. The old PATCH upsert (absolute `stock`)
+ * still works, but new code should use receive/adjust so every change gets
+ * a reason code and a StockAdjustment row.
+ */
+export type AdjustReasonCode = 'RECEIVED' | 'DAMAGED' | 'EXPIRED' | 'THEFT' | 'COUNT_CORRECTION' | 'RETURNED';
+
+export interface StockAdjustmentResponse {
+  message: string;
+  adjustment: { id: number; delta?: number; stockAfter?: number; status?: string };
+}
+
+export interface ReceiveStockRequest {
+  /** Positive integer. */
+  quantity: number;
+  batchNumber: string;
+  /** YYYY-MM-DD. */
+  expiryDate: string;
+  note?: string;
+}
+
+export interface AdjustStockRequest {
+  /** Signed integer. Negative for shrink (damaged, theft, expiry). */
+  delta: number;
+  reasonCode: AdjustReasonCode;
+  note?: string;
+}
+
+export interface ApproveAdjustmentRequest {
+  adjustmentId: number;
+}
+
 export interface DeleteInventoryResponse {
   message: string;
 }
