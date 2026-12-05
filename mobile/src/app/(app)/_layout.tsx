@@ -26,6 +26,7 @@ export default function AppLayout() {
       <Stack.Screen name="payment" options={{ title: 'Payment' }} />
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="staff" options={{ title: 'Staff' }} />
+      <Stack.Screen name="devices" options={{ title: 'Your devices' }} />
       <StepUpSheet />
     </Stack>
   );
