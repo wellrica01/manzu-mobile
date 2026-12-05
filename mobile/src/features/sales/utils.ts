@@ -5,12 +5,15 @@ import type { Sale, SaleItem, SalesExportQuery, SalesFilters, SalesQuery } from 
 export const EMPTY_SALES_FILTERS: SalesFilters = { date: '', startDate: '', endDate: '', paymentMethod: '', minAmount: '', maxAmount: '' };
 
 /** `Sale.items` is untyped JSON; drop anything that isn't a usable line. */
-export function saleItems(sale: Pick<Sale, 'items'>): SaleItem[] {
+export function saleItems(sale: Pick<Sale, 'items'>): ResolvedSaleItem[] {
   if (!Array.isArray(sale.items)) return [];
   return sale.items
     .filter((i): i is SaleItem => !!i && typeof i === 'object')
     .map((i) => ({ medicationId: Number(i.medicationId), quantity: Number(i.quantity) || 0, price: Number(i.price) || 0, name: String(i.name ?? 'Unknown') }));
 }
+
+/** A SaleItem whose optional wire fields have been coerced. Use for display. */
+export type ResolvedSaleItem = SaleItem & { price: number; name: string };
 
 export function itemCount(items: SaleItem[]): number {
   return items.reduce((sum, i) => sum + i.quantity, 0);
@@ -82,13 +85,19 @@ export function activeQuickDate(filters: SalesFilters): QuickDate | null {
 }
 
 /** Plain-text receipt for the share sheet (the web prints the receipt modal). */
-export function receiptText(sale: { id: number; items: SaleItem[]; total: number; paymentMethod: string; createdAt: string | number | Date }, pharmacyName?: string | null): string {
+export function receiptText(
+  sale: { id: number; receiptNo?: number; items: SaleItem[]; total: number; paymentMethod: string; createdAt: string | number | Date },
+  pharmacyName?: string | null,
+): string {
+  // saleItems() coerces the legacy JSON rows: SaleItem.price/name are optional on the wire.
+  const items = saleItems({ items: sale.items });
+  const receiptNumber = sale.receiptNo ?? sale.id;
   const lines = [
     pharmacyName ? `${pharmacyName}` : 'Manzu Pharmacy',
-    `Sale Receipt #${sale.id}`,
+    `Sale Receipt #${receiptNumber}`,
     new Date(sale.createdAt).toLocaleString(),
     '',
-    ...sale.items.map((i) => `${i.name}\n  ${i.quantity} × ${formatNairaShort(i.price)} = ${formatNairaShort(i.quantity * i.price)}`),
+    ...items.map((i) => `${i.name}\n  ${i.quantity} × ${formatNairaShort(i.price)} = ${formatNairaShort(i.quantity * i.price)}`),
     '',
     `Total: ${formatNairaShort(sale.total)}`,
     `Payment Method: ${sale.paymentMethod.toUpperCase()}`,

@@ -23,8 +23,10 @@ export function useStockedMedicationSearch(term: string) {
 export function useRecordSale() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: RecordSaleRequest) => recordSale(body),
-    // Refetch stock after success *and* failure: the backend decrements per item without a transaction (OQ C11).
+    mutationFn: ({ idempotencyKey, ...body }: RecordSaleRequest & { idempotencyKey: string }) =>
+      recordSale(body, idempotencyKey),
+    // P-09: the sale is one transaction, so nothing is deducted when it fails.
+    // We still refetch stock on settle so a successful sale shows the new count.
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: posKeys.all }),

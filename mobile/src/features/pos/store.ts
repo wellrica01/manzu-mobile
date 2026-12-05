@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
 
 import { useSession } from '@/features/auth/store';
@@ -6,9 +7,19 @@ import type { SalePaymentMethod } from '@/features/sales/types';
 
 import type { CartItem } from './types';
 
+function newIdempotencyKey(): string {
+  return Crypto.randomUUID();
+}
+
 interface PosState {
   cart: CartItem[];
   paymentMethod: SalePaymentMethod;
+  /**
+   * P-09: a UUID per cart. Sent as Idempotency-Key so a retry of the same sale
+   * returns the same result instead of creating a second sale. Regenerated on
+   * every cart mutation, so a changed cart is a new operation.
+   */
+  idempotencyKey: string;
   /** Returns an error message when the item can't be added. */
   addItem: (med: CatalogMedication) => string | null;
   setQuantity: (medicationId: number, quantity: number) => void;
@@ -26,6 +37,7 @@ function clampQuantity(quantity: number, availableStock: number): number {
 export const usePosStore = create<PosState>()((set, get) => ({
   cart: [],
   paymentMethod: 'CASH',
+  idempotencyKey: newIdempotencyKey(),
 
   addItem: (med) => {
     if (!med.stock || med.stock <= 0) return `${med.brandName} is out of stock`;
@@ -36,6 +48,7 @@ export const usePosStore = create<PosState>()((set, get) => ({
         cart: get().cart.map((i) =>
           i.medicationId === med.medicationId ? { ...i, price: med.price ?? i.price, availableStock: med.stock ?? i.availableStock, quantity: clampQuantity(i.quantity + 1, med.stock ?? i.availableStock) } : i,
         ),
+        idempotencyKey: newIdempotencyKey(),
       });
       return null;
     }
@@ -48,20 +61,24 @@ export const usePosStore = create<PosState>()((set, get) => ({
       quantity: 1,
       availableStock: med.stock,
     };
-    set({ cart: [...get().cart, item] });
+    set({ cart: [...get().cart, item], idempotencyKey: newIdempotencyKey() });
     return null;
   },
 
   setQuantity: (medicationId, quantity) =>
-    set({ cart: get().cart.map((i) => (i.medicationId === medicationId ? { ...i, quantity: clampQuantity(quantity, i.availableStock) } : i)) }),
+    set({
+      cart: get().cart.map((i) => (i.medicationId === medicationId ? { ...i, quantity: clampQuantity(quantity, i.availableStock) } : i)),
+      idempotencyKey: newIdempotencyKey(),
+    }),
 
-  removeItem: (medicationId) => set({ cart: get().cart.filter((i) => i.medicationId !== medicationId) }),
+  removeItem: (medicationId) =>
+    set({ cart: get().cart.filter((i) => i.medicationId !== medicationId), idempotencyKey: newIdempotencyKey() }),
 
-  clearCart: () => set({ cart: [] }),
+  clearCart: () => set({ cart: [], idempotencyKey: newIdempotencyKey() }),
 
   setPaymentMethod: (paymentMethod) => set({ paymentMethod }),
 
-  reset: () => set({ cart: [], paymentMethod: 'CASH' }),
+  reset: () => set({ cart: [], paymentMethod: 'CASH', idempotencyKey: newIdempotencyKey() }),
 }));
 
 export function cartTotal(cart: CartItem[]): number {

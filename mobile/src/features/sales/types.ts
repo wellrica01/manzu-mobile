@@ -1,15 +1,24 @@
 // Shapes from manzu-b (med-version): routes/pharmacy.js POST/GET /sales and GET /sales/export,
 // domains/pharmacy/sales/*, prisma `Sale { id, pharmacyId, items Json, total Float, paymentMethod String, createdAt }`.
+// P-09 added receiptNo, totalKobo and status; the client sends no price/name on a sale
+// (the server prices it from inventory and echoes back the receipt).
 
 export type SalePaymentMethod = 'CASH' | 'CARD';
 
-/** One element of `Sale.items` (JSON), exactly what pos/new-sale sends. */
+/**
+ * One element of `Sale.items` (JSON). The server now stores price/name snapshots in
+ * SaleItem rows, but the legacy JSON column still carries whatever was posted, so
+ * price/name are optional on reads. On writes the client sends only medicationId
+ * and quantity.
+ */
 export interface SaleItem {
   medicationId: number;
   quantity: number;
-  price: number;
-  name: string;
+  price?: number;
+  name?: string;
 }
+
+export type SaleStatus = 'COMPLETED' | 'VOIDED' | 'REFUNDED';
 
 export interface Sale {
   id: number;
@@ -20,11 +29,22 @@ export interface Sale {
   /** Plain String column; the web only ever sends CASH or CARD. */
   paymentMethod: string;
   createdAt: string;
+  /** P-09: gapless per pharmacy, server-issued. Absent on pre-P-09 rows. */
+  receiptNo?: number;
+  /** P-09: COMPLETED / VOIDED / REFUNDED. Absent on pre-P-09 rows. */
+  status?: SaleStatus;
+  /** P-09: integer kobo for new readers. Absent on pre-P-09 rows. */
+  totalKobo?: number;
 }
 
-/** POST /api/pharmacy/sales. The route only checks `items` is an array and `total`/`paymentMethod` are truthy. */
+/**
+ * POST /api/pharmacy/sales. The server prices every line from inventory; the client
+ * sends only medicationId + quantity. `total` is an integrity check: if it differs
+ * from the server total the sale is refused with TOTAL_MISMATCH. The Idempotency-Key
+ * goes in the header (see recordSale in api.ts), not in this body.
+ */
 export interface RecordSaleRequest {
-  items: SaleItem[];
+  items: { medicationId: number; quantity: number }[];
   total: number;
   paymentMethod: SalePaymentMethod;
 }

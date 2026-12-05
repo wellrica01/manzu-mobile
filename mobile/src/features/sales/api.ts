@@ -12,8 +12,8 @@ export function fetchSales(query: SalesQuery, signal?: AbortSignal): Promise<Sal
   return apiRequest<SalesResponse>('/api/pharmacy/sales', { query: { ...query }, signal });
 }
 
-export function recordSale(body: RecordSaleRequest): Promise<RecordSaleResponse> {
-  return apiRequest<RecordSaleResponse>('/api/pharmacy/sales', { method: 'POST', body });
+export function recordSale(body: RecordSaleRequest, idempotencyKey: string): Promise<RecordSaleResponse> {
+  return apiRequest<RecordSaleResponse>('/api/pharmacy/sales', { method: 'POST', body, idempotencyKey });
 }
 
 /** CSV text (Transaction ID,Date,Time,Items Count,Total Amount,Payment Method). */

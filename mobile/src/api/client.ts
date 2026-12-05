@@ -24,6 +24,11 @@ export interface RequestOptions {
   stepUpScope?: string;
   /** Set internally on the retry after a successful step-up. Do not set by hand. */
   stepUpToken?: string;
+  /**
+   * Sent as Idempotency-Key. Retries of the same operation reuse it; a different
+   * payload under the same key is refused with IDEMPOTENCY_MISMATCH.
+   */
+  idempotencyKey?: string;
 }
 
 interface ClientHooks {
@@ -86,6 +91,7 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
   const deviceId = await getDeviceId();
   if (deviceId) headers['X-Device-Id'] = deviceId;
   if (options.stepUpToken) headers['x-step-up'] = options.stepUpToken;
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
 
   const controller = new AbortController();
   let timedOut = false;

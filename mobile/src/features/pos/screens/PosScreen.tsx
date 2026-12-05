@@ -17,7 +17,7 @@ import { PaymentMethodPicker } from '../components/PaymentMethodPicker';
 import { ReceiptSheet } from '../components/ReceiptSheet';
 import { useRecordSale } from '../hooks';
 import { cartItemCount, cartTotal, usePosStore } from '../store';
-import type { CartItem, CompletedSale } from '../types';
+import type { CartItem, CompletedSale, CompletedSaleItem } from '../types';
 
 function Section({ icon: Icon, title, right, children }: { icon: LucideIcon; title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -35,21 +35,36 @@ function Section({ icon: Icon, title, right, children }: { icon: LucideIcon; tit
 }
 
 /**
- * The backend decrements stock item by item before creating the sale, without a transaction (OQ C11), so a failed
- * sale may already have deducted some stock. Say so instead of retrying.
+ * P-09: the sale is one server-side transaction. A refused sale deducts nothing,
+ * so there is no "some stock may already be deducted" hedge to show.
+ * Per-code handling:
+ *  - TOTAL_MISMATCH: prices changed; show both totals and ask the cashier to retry.
+ *  - INSUFFICIENT_STOCK: name the item from the cart; the server sends only the id.
+ *  - IDEMPOTENCY_MISMATCH: the cart changed under the key; ask to retry (the store
+ *    regenerates the key on every cart mutation, so this is rare).
  */
 function saleErrorMessage(err: unknown, cart: CartItem[]): string {
   const e = toApiError(err);
-  if (e.status < 500) return e.message || 'Failed to complete sale. Please try again.';
-  const reason = e.serverReason ?? '';
-  const id = /medication (\d+)/i.exec(reason)?.[1];
-  const name = id ? cart.find((i) => i.medicationId === Number(id))?.name : undefined;
-  const what = /insufficient stock/i.test(reason)
-    ? `Not enough stock for ${name ?? 'an item'}.`
-    : /not found in pharmacy inventory/i.test(reason)
-      ? `${name ?? 'An item'} is no longer in your inventory.`
-      : 'The sale was not recorded.';
-  return `${what} Some stock may already have been deducted — check Inventory before trying again.`;
+  const d = (e.details ?? {}) as Record<string, unknown>;
+  switch (e.code) {
+    case 'TOTAL_MISMATCH': {
+      const expected = typeof d.expected === 'number' ? d.expected : undefined;
+      const received = typeof d.received === 'number' ? d.received : undefined;
+      return expected != null && received != null
+        ? `Prices have changed: cart total is ${formatNairaShort(received)}, current is ${formatNairaShort(expected)}. Review the cart and try again.`
+        : 'Prices have changed since you added items. Review the cart and try again.';
+    }
+    case 'INSUFFICIENT_STOCK': {
+      const id = typeof d.medicationId === 'number' ? d.medicationId : undefined;
+      const name = id != null ? cart.find((i) => i.medicationId === id)?.name : undefined;
+      return `Not enough stock for ${name ?? 'an item'}. Reduce the quantity or remove it.`;
+    }
+    case 'IDEMPOTENCY_MISMATCH':
+      return 'The cart changed since the last attempt. Please try again.';
+    default:
+      if (e.status < 500) return e.message || 'Failed to complete sale. Please try again.';
+      return 'The sale was not recorded. Please try again.';
+  }
 }
 
 // pos/new-sale/page.jsx. Online-only: the sale is never queued (PLAN.md §2).
@@ -71,13 +86,24 @@ export function PosScreen() {
   const completeSale = () => {
     if (cart.length === 0 || processing) return;
     setError(null);
-    const items = cart.map((i) => ({ medicationId: i.medicationId, quantity: i.quantity, price: i.price, name: i.name }));
+    // P-09: the server prices the sale. Send only ids and quantities; total is an
+    // integrity check, not the truth. The Idempotency-Key rides in the header.
+    const items = cart.map((i) => ({ medicationId: i.medicationId, quantity: i.quantity }));
+    const receiptItems: CompletedSaleItem[] = cart.map((i) => ({ medicationId: i.medicationId, name: i.name, price: i.price, quantity: i.quantity }));
     const snapshot = cart;
+    const idempotencyKey = usePosStore.getState().idempotencyKey;
     recordSale.mutate(
-      { items, total, paymentMethod },
+      { items, total, paymentMethod, idempotencyKey },
       {
         onSuccess: (res) => {
-          setCompletedSale({ id: res.sale.id, items, total, paymentMethod, createdAt: res.sale.createdAt ?? new Date().toISOString() });
+          setCompletedSale({
+            id: res.sale.id,
+            receiptNo: res.sale.receiptNo,
+            items: receiptItems,
+            total,
+            paymentMethod,
+            createdAt: res.sale.createdAt ?? new Date().toISOString(),
+          });
           reset();
         },
         onError: (err) => setError(saleErrorMessage(err, snapshot)),
