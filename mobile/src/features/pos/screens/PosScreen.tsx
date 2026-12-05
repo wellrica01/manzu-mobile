@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { toApiError } from '@/api/errors';
 import { Button, Screen, Text } from '@/components/ui';
 import type { CatalogMedication } from '@/features/inventory/types';
+import { SaleLookupSheet } from '@/features/sales/components/SaleLookupSheet';
 import { formatNairaShort } from '@/lib/format';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius, shadows } from '@/theme';
@@ -75,6 +76,7 @@ export function PosScreen() {
   const recordSale = useRecordSale();
   const [error, setError] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
+  const [lookupOpen, setLookupOpen] = useState(false);
 
   const total = cartTotal(cart);
   const processing = recordSale.isPending;
@@ -120,6 +122,12 @@ export function PosScreen() {
           </Text>
           <Text color={colors.gray600}>Process walk-in customer sales</Text>
         </View>
+        <Pressable onPress={() => setLookupOpen(true)} accessibilityRole="button" accessibilityLabel="Look up receipt" style={styles.historyButton}>
+          <Search size={18} color={colors.brandBlue} />
+          <Text size="xs" weight="semibold" color={colors.brandBlue}>
+            Look up
+          </Text>
+        </Pressable>
         <Pressable onPress={() => router.push('/sales-history')} accessibilityRole="button" accessibilityLabel="Sales History" style={styles.historyButton}>
           <History size={18} color={colors.brandBlue} />
           <Text size="xs" weight="semibold" color={colors.brandBlue}>
@@ -223,6 +231,8 @@ export function PosScreen() {
         disabled={cart.length === 0 || !online}
         onPress={completeSale}
       />
+
+      {lookupOpen ? <SaleLookupSheet onClose={() => setLookupOpen(false)} /> : null}
 
       <ReceiptSheet sale={completedSale} onClose={() => setCompletedSale(null)} />
     </Screen>
