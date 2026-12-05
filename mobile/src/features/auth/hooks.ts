@@ -34,12 +34,15 @@ export function useRegister() {
 export function useSessionValidation() {
   const status = useSession((s) => s.status);
   const applyProfile = useSession((s) => s.applyProfile);
+  const applyMe = useSession((s) => s.applyMe);
 
   const me = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: () => getMe(),
     enabled: status === 'signedIn',
     staleTime: 60_000,
+    // Never restore a stale /me from the persisted cache: it carries capabilities.
+    meta: { persist: false },
     retry: 1,
   });
 
@@ -49,6 +52,11 @@ export function useSessionValidation() {
     ...profileQueryOptions,
     enabled: status === 'signedIn',
   });
+
+  // /me is the source of truth for role, pharmacy status, capabilities, limits and capVersion.
+  useEffect(() => {
+    if (me.data) void applyMe(me.data);
+  }, [me.data, applyMe]);
 
   useEffect(() => {
     if (profile.data) void applyProfile(profile.data);
