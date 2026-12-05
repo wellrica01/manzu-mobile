@@ -1,4 +1,5 @@
 import { API_BASE_URL, FORBIDDEN_PATHS, REQUEST_TIMEOUT_MS } from './config';
+import { getAppVersion, getDeviceId } from './device';
 import { ApiError, normalizeErrorBody } from './errors';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -59,6 +60,10 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
 
   const token = auth ? hooks.getToken() : null;
   if (auth && token) headers.Authorization = `Bearer ${token}`;
+  const appVersion = getAppVersion();
+  if (appVersion) headers['X-App-Version'] = appVersion;
+  const deviceId = await getDeviceId();
+  if (deviceId) headers['X-Device-Id'] = deviceId;
 
   const controller = new AbortController();
   let timedOut = false;
