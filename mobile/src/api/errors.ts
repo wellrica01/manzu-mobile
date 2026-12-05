@@ -16,6 +16,30 @@ export type ApiErrorCode =
   | 'NOT_CONFIGURED'
   | 'FORBIDDEN_ENDPOINT'
   | 'HTTP_ERROR'
+  // P-03 (Doc 2 §8.2 + What's Left Part 3.3)
+  | 'FORBIDDEN_CAPABILITY'
+  | 'STEP_UP_REQUIRED'
+  | 'STEP_UP_INVALID'
+  | 'APPROVAL_REQUIRED'
+  | 'ACCOUNT_LOCKED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'SESSION_REVOKED'
+  | 'PHARMACY_SUSPENDED'
+  | 'PHARMACY_CLOSED'
+  | 'DEVICE_APPROVAL_REQUIRED'
+  | 'DEVICE_DENIED'
+  | 'PIN_CHANGE_REQUIRED'
+  | 'WEAK_PIN'
+  | 'INVALID_INVITE'
+  | 'LAST_MANAGER'
+  | 'TOTAL_MISMATCH'
+  | 'INSUFFICIENT_STOCK'
+  | 'IDEMPOTENCY_MISMATCH'
+  | 'RATE_LIMITED'
+  | 'BANK_LOCKED'
+  | 'COOLING_OFF'
+  | 'APP_UPDATE_REQUIRED'
+  | 'OUTSIDE_OPERATING_HOURS'
   | (string & {});
 
 export class ApiError extends Error {
@@ -51,7 +75,57 @@ export class ApiError extends Error {
 
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]+$/;
 
-function defaultMessage(status: number): string {
+function defaultMessage(status: number, code?: ApiErrorCode, retryAfter?: string): string {
+  switch (code) {
+    case 'ACCOUNT_LOCKED':
+      return retryAfter ? `Account locked. Try again in ${retryAfter}.` : 'Account locked. Try again later.';
+    case 'RATE_LIMITED':
+      return retryAfter ? `Too many requests. Try again in ${retryAfter}.` : 'Too many requests. Please try again later.';
+    case 'STEP_UP_REQUIRED':
+      return 'Please confirm your PIN to continue.';
+    case 'STEP_UP_INVALID':
+      return 'That confirmation was not accepted. Please try again.';
+    case 'ACCOUNT_SUSPENDED':
+      return 'Your account is suspended. Contact your manager.';
+    case 'SESSION_REVOKED':
+      return 'Your session has ended. Please sign in again.';
+    case 'PHARMACY_SUSPENDED':
+      return 'This pharmacy is suspended and is currently read-only.';
+    case 'PHARMACY_CLOSED':
+      return 'This pharmacy is closed.';
+    case 'APP_UPDATE_REQUIRED':
+      return 'Please update the app to continue.';
+    case 'TOTAL_MISMATCH':
+      return 'Prices changed. Please review the cart and confirm.';
+    case 'INSUFFICIENT_STOCK':
+      return 'One or more items are out of stock.';
+    case 'IDEMPOTENCY_MISMATCH':
+      return 'This request conflicts with an earlier one. Please start again.';
+    case 'DEVICE_APPROVAL_REQUIRED':
+      return 'Waiting for your manager to approve this device.';
+    case 'DEVICE_DENIED':
+      return 'This device was not approved.';
+    case 'PIN_CHANGE_REQUIRED':
+      return 'Please set a new PIN to continue.';
+    case 'WEAK_PIN':
+      return 'Please choose a stronger PIN.';
+    case 'INVALID_INVITE':
+      return 'This invite is invalid or has expired.';
+    case 'LAST_MANAGER':
+      return 'A pharmacy must keep at least one active manager.';
+    case 'BANK_LOCKED':
+      return 'Banking is locked. Please contact support.';
+    case 'COOLING_OFF':
+      return 'This change is in its cooling-off period.';
+    case 'APPROVAL_REQUIRED':
+      return 'This action needs manager approval.';
+    case 'FORBIDDEN_CAPABILITY':
+      return 'Your role cannot do this.';
+    case 'OUTSIDE_OPERATING_HOURS':
+      return 'This pharmacy is outside its operating hours.';
+    default:
+      break;
+  }
   if (status === 400) return 'Please check the details and try again.';
   if (status === 401) return 'Authentication failed. Please log in again.';
   if (status === 403) return "You don't have permission to do this.";
@@ -85,11 +159,11 @@ export function normalizeErrorBody(status: number, body: unknown): ApiError {
   if (rawMessage === 'Validation error') message = firstIssueMessage(b.errors) ?? rawMessage;
   if (!message && errorField && code === 'HTTP_ERROR') message = errorField;
   if (!message) message = firstIssueMessage(b.errors);
+  const retryAfter = typeof b.retryAfter === 'string' ? b.retryAfter : undefined;
   if (!message || (status >= 500 && /prisma|invalid `|stack|at \w+ \(/i.test(message))) {
-    message = defaultMessage(status);
+    message = defaultMessage(status, code, retryAfter);
   }
 
-  const retryAfter = typeof b.retryAfter === 'string' ? b.retryAfter : undefined;
   const serverReason = errorField && code === 'HTTP_ERROR' && errorField !== message ? errorField : undefined;
   return new ApiError(message, status, code, b.errors ?? b.details, retryAfter, serverReason);
 }
@@ -102,4 +176,9 @@ export function toApiError(err: unknown): ApiError {
 
 export function errorMessage(err: unknown): string {
   return toApiError(err).message;
+}
+
+const TERMINAL_SESSION_CODES = new Set<string>(['ACCOUNT_SUSPENDED', 'SESSION_REVOKED']);
+export function isTerminalSessionCode(err: ApiError): boolean {
+  return TERMINAL_SESSION_CODES.has(err.code);
 }

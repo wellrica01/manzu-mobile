@@ -1,6 +1,6 @@
 import { API_BASE_URL, FORBIDDEN_PATHS, REQUEST_TIMEOUT_MS } from './config';
 import { getAppVersion, getDeviceId } from './device';
-import { ApiError, normalizeErrorBody } from './errors';
+import { ApiError, isTerminalSessionCode, normalizeErrorBody } from './errors';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 type QueryValue = string | number | boolean | null | undefined;
@@ -118,10 +118,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   let result = await doFetch<T>(path, options);
 
   // On 401 with a Bearer token, try to refresh once, then retry the request once.
+  // Terminal session codes (ACCOUNT_SUSPENDED, SESSION_REVOKED) must not be retried:
+  // the caller signs out immediately. See Doc 2 Part 3.1 item 3.
   if (!result.ok && auth && result.status === 401) {
-    const refreshed = await hooks.onUnauthorized();
-    if (refreshed) {
-      result = await doFetch<T>(path, options);
+    if (!isTerminalSessionCode(result.error)) {
+      const refreshed = await hooks.onUnauthorized();
+      if (refreshed) {
+        result = await doFetch<T>(path, options);
+      }
     }
   }
 
