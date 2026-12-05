@@ -7,6 +7,8 @@ import type {
   BankAccountResponse,
   BankingStatus,
   BanksResponse,
+  CancelBankChangeResponse,
+  CancelBankChangeRequest,
   EarningsAnalytics,
   EarningsPeriod,
   PayoutHistoryResponse,
@@ -56,11 +58,30 @@ export function getBanks(signal?: AbortSignal): Promise<BanksResponse> {
 }
 
 export function verifyBankAccount(body: VerifyAccountRequest): Promise<VerifyAccountResponse> {
-  return apiRequest<VerifyAccountResponse>('/api/pharmacy/banking/verify', { method: 'POST', body, timeoutMs: 30_000 });
+  return apiRequest<VerifyAccountResponse>('/api/pharmacy/banking/verify', {
+    method: 'POST',
+    body,
+    timeoutMs: 30_000,
+    stepUpScope: 'banking.verify',
+  });
 }
 
 export function saveBankAccount(body: BankAccountRequest, mode: 'setup' | 'update'): Promise<BankAccountResponse> {
+  const stepUpScope = 'banking.update';
   return mode === 'setup'
-    ? apiRequest<BankAccountResponse>('/api/pharmacy/banking/setup', { method: 'POST', body, timeoutMs: 30_000 })
-    : apiRequest<BankAccountResponse>('/api/pharmacy/banking/update', { method: 'PUT', body, timeoutMs: 30_000 });
+    ? apiRequest<BankAccountResponse>('/api/pharmacy/banking/setup', { method: 'POST', body, timeoutMs: 30_000, stepUpScope })
+    : apiRequest<BankAccountResponse>('/api/pharmacy/banking/update', { method: 'PUT', body, timeoutMs: 30_000, stepUpScope });
 }
+
+/**
+ * POST /banking/cancel-change. T2 (banking.update) with step-up.
+ * client.ts collects a PIN via the step-up sheet because stepUpScope is set.
+ */
+export function cancelBankChange(body: CancelBankChangeRequest): Promise<CancelBankChangeResponse> {
+  return apiRequest<CancelBankChangeResponse>('/api/pharmacy/banking/cancel-change', {
+    method: 'POST',
+    body,
+    stepUpScope: 'banking.update',
+  });
+}
+

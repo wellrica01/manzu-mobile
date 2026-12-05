@@ -18,14 +18,38 @@ export interface PayoutSummaryResponse {
   bankingConfigured: boolean;
 }
 
-/** GET /banking/status — pharmacy-banking.service.js getBankingStatus(). */
-export interface BankingStatus {
-  hasSetup: boolean;
-  bankName: string | null;
-  /** Masked: `****1234`. */
-  accountNumber: string | null;
-  accountName: string | null;
+/**
+ * GET /banking/status — pharmacy-banking.service.js getBankingStatus().
+ *
+ * P-08 renames from the pre-audit shape: `hasSetup` → `hasActiveDestination`,
+ * `accountNumber` → `bankAccountLast4` (the server now returns only the last
+ * four digits, no masking string). `pendingChange` and `bankReviewRequired`
+ * are new.
+ */
+export interface PendingBankChange {
+  id: number;
+  kind: 'SETUP' | 'UPDATE';
+  status: 'PENDING' | 'REVIEW' | 'ACTIVE' | 'CANCELLED' | 'REJECTED';
+  bankName: string;
+  bankAccountLast4: string;
+  accountName: string;
+  nameMatch: 'MATCH' | 'PARTIAL' | 'MISMATCH';
+  holdUntil: string;
 }
+
+export interface BankingStatus {
+  /** Pharmacy.recipientCode is set — payouts can go out. */
+  hasActiveDestination: boolean;
+  bankName: string | null;
+  /** Last four digits only; the full number never reaches the client. */
+  bankAccountLast4: string | null;
+  accountName: string | null;
+  /** Pharmacy.bankReviewRequired — a REVIEW change cannot activate until an admin clears it. */
+  bankReviewRequired: boolean;
+  /** Open BankChange row (PENDING or REVIEW), or null. */
+  pendingChange: PendingBankChange | null;
+}
+
 
 export interface Bank {
   name: string;
@@ -61,6 +85,25 @@ export interface BankAccountResponse {
   accountName: string;
   accountNumber: string;
   bankName: string;
+}
+
+/** POST /banking/cancel-change. */
+export interface CancelBankChangeRequest {
+  changeId: number;
+}
+
+export interface CancelBankChangeResponse {
+  message: string;
+  change: {
+    id: number;
+    kind: 'SETUP' | 'UPDATE';
+    status: 'PENDING' | 'REVIEW' | 'ACTIVE' | 'CANCELLED' | 'REJECTED';
+    bankName: string;
+    bankAccountLast4: string;
+    accountName: string;
+    nameMatch: 'MATCH' | 'PARTIAL' | 'MISMATCH';
+    holdUntil: string;
+  } | null;
 }
 
 export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';

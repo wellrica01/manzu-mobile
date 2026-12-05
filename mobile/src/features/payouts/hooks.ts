@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getBankingStatus, getBanks, getEarningsAnalytics, getPayoutHistory, getPendingPayoutOrders, payoutKeys, saveBankAccount, verifyBankAccount } from './api';
-import type { BankAccountRequest, EarningsPeriod } from './types';
+import { getBankingStatus, getBanks, getEarningsAnalytics, getPayoutHistory, cancelBankChange, getPendingPayoutOrders, payoutKeys, saveBankAccount, verifyBankAccount } from './api';
+import type { BankAccountRequest, EarningsPeriod, CancelBankChangeRequest } from './types';
 
 /** Web page size for /payouts/history. */
 export const PAYOUT_PAGE_SIZE = 20;
@@ -40,5 +40,14 @@ export function useSaveBankAccount() {
   return useMutation({
     mutationFn: ({ body, mode }: { body: BankAccountRequest; mode: 'setup' | 'update' }) => saveBankAccount(body, mode),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: payoutKeys.all }),
+  });
+}
+
+/** Cancel a pending bank change. T2 (banking.update) with step-up via client.ts. */
+export function useCancelBankChange() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CancelBankChangeRequest) => cancelBankChange(body),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: payoutKeys.bankingStatus() }),
   });
 }

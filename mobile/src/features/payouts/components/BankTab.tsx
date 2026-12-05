@@ -1,16 +1,16 @@
-import { AlertCircle, Building2, CheckCircle, ChevronDown, Clock, Info, Lock } from 'lucide-react-native';
+import { AlertCircle, Building2, CheckCircle, ChevronDown, Clock, Info, Lock, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
-import { errorMessage } from '@/api/errors';
+import { errorMessage, toApiError } from '@/api/errors';
 import { Button, Card, ErrorState, Input, Skeleton, Text } from '@/components/ui';
 import { useIsManager } from '@/features/auth/hooks';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius } from '@/theme';
 
-import { useBankingStatus, useBanks, useSaveBankAccount, useVerifyBankAccount } from '../hooks';
-import type { Bank, BankingStatus } from '../types';
+import { useBankingStatus, useBanks, useCancelBankChange, useSaveBankAccount, useVerifyBankAccount } from '../hooks';
+import type { Bank, BankingStatus, PendingBankChange } from '../types';
 import { BankPickerSheet } from './BankPickerSheet';
 
 function DetailRow({ label, value }: { label: string; value: string | null }) {
@@ -24,7 +24,27 @@ function DetailRow({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function ConfiguredCard({ status, onUpdate }: { status: BankingStatus; onUpdate?: () => void }) {
+function maskLast4(last4: string | null): string | null {
+  return last4 ? `•••• ${last4}` : null;
+}
+
+function formatDateTime(iso: string): string {
+  try { return new Date(iso).toLocaleString(); } catch { return iso; }
+}
+
+/**
+ * P-08: the current bank state. `hasActiveDestination` means a payout
+ * recipient exists. A `pendingChange` (PENDING or REVIEW) means a new
+ * destination has been requested but is not yet in effect — payouts keep
+ * going to the old one during the hold. `bankReviewRequired` blocks
+ * activation until an admin clears it (Doc 3 A-11).
+ *
+ * In the mobile UI today:
+ *   - Display: bank name + last four + account name.
+ *   - Cancel a PENDING change: T2 (works via step-up).
+ *   - Setup / update: T3 (APPROVAL_REQUIRED today, will work after P-16).
+ */
+function ConfiguredCard({ status, onUpdate, onCancel }: { status: BankingStatus; onUpdate: () => void; onCancel: (change: PendingBankChange) => void }) {
   return (
     <Card style={styles.card}>
       <View style={styles.headerRow}>
@@ -42,10 +62,52 @@ function ConfiguredCard({ status, onUpdate }: { status: BankingStatus; onUpdate?
       </View>
       <View style={styles.details}>
         <DetailRow label="Bank Name" value={status.bankName} />
-        <DetailRow label="Account Number" value={status.accountNumber} />
+        <DetailRow label="Account Number" value={maskLast4(status.bankAccountLast4)} />
         <DetailRow label="Account Name" value={status.accountName} />
       </View>
-      {onUpdate ? <Button title="Update Banking Details" variant="outline" onPress={onUpdate} /> : null}
+      {!status.bankReviewRequired ? (
+        <Button title="Update Banking Details" variant="outline" onPress={onUpdate} />
+      ) : (
+        <View style={styles.note}>
+          <Lock size={16} color={colors.orange600} />
+          <Text size="xs" color={colors.orange600} style={styles.flex}>
+            Account changes are paused while a pending change is under review. Contact support.
+          </Text>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function PendingChangeCard({ change, onCancel }: { change: PendingBankChange; onCancel: () => void }) {
+  const isReview = change.status === 'REVIEW';
+  return (
+    <Card style={styles.card}>
+      <View style={styles.headerRow}>
+        <View style={[styles.headerIcon, { backgroundColor: isReview ? colors.orange100 : colors.blue100 }]}>
+          <Clock size={22} color={isReview ? colors.orange600 : colors.brandBlue} />
+        </View>
+        <View style={styles.flex}>
+          <Text size="base" weight="bold" color={colors.gray900}>
+            {isReview ? 'Change under review' : 'Change pending'}
+          </Text>
+          <Text size="xs" color={colors.gray600}>
+            {isReview
+              ? 'A new bank account was requested. It cannot activate until an admin clears it.'
+              : 'A new bank account is being verified. Payouts continue to your old account until the hold ends.'}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.details}>
+        <DetailRow label="New bank" value={change.bankName} />
+        <DetailRow label="New account" value={maskLast4(change.bankAccountLast4)} />
+        <DetailRow label="Account name" value={change.accountName} />
+        <DetailRow label="Name match" value={change.nameMatch} />
+        {!isReview ? <DetailRow label="Activates at" value={formatDateTime(change.holdUntil)} /> : null}
+      </View>
+      {!isReview ? (
+        <Button title="Cancel this change" variant="outline" onPress={onCancel} />
+      ) : null}
     </Card>
   );
 }
@@ -102,7 +164,16 @@ function BankForm({ hasSetup, onDone }: { hasSetup: boolean; onDone: () => void 
           Toast.show({ type: 'success', text1: res.message || 'Banking details saved', text2: res.accountName });
           onDone();
         },
-        onError: (err) => setError(errorMessage(err)),
+        onError: (err) => {
+          const apiErr = toApiError(err);
+          if (apiErr.code === 'APPROVAL_REQUIRED') {
+            // T3 is not issuable until P-16 (device-bound login); this is the
+            // honest message until then.
+            setError('Changing the bank account needs manager approval on a trusted device. Use the web portal for now.');
+            return;
+          }
+          setError(errorMessage(err));
+        },
       },
     );
   };
@@ -247,7 +318,7 @@ const SCHEDULE = [
 const FAQ = [
   { q: 'When do I receive payouts?', a: 'Payouts are processed daily at 11 PM Lagos time. All orders marked as "Completed" will be included in that day\'s batch. Funds typically arrive in your account within 24 hours (T+1).' },
   { q: 'What is the commission rate?', a: 'We charge a simple flat rate of 8% commission on all orders, regardless of order value. This means you keep 92% of every sale.' },
-  { q: 'Can I update my bank account?', a: 'Yes, a manager can update the bank account anytime using "Update Banking Details" above. The new account will be verified before activation.' },
+  { q: 'Can I update my bank account?', a: 'A manager can request a change here. It goes into a hold window during which payouts continue to the old account; a manager can cancel the change before it activates. The new account activates automatically when the hold ends, or is blocked for admin review if the name does not match.' },
   { q: 'What if a payout fails?', a: 'Failed payouts are automatically retried every 2 hours. If issues persist, our support team will contact you. Ensure your bank account details are correct to avoid failures.' },
 ];
 
@@ -307,22 +378,51 @@ function FaqCard() {
 export function BankTab() {
   const manager = useIsManager();
   const status = useBankingStatus();
+  const cancel = useCancelBankChange();
   const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const onCancel = (change: PendingBankChange) => {
+    setError(null);
+    cancel.mutate(
+      { changeId: change.id },
+      {
+        onSuccess: () => Toast.show({ type: 'success', text1: 'Bank change cancelled' }),
+        onError: (err) => {
+          const apiErr = toApiError(err);
+          if (apiErr.code === 'COOLING_OFF' || apiErr.code === 'BANK_LOCKED') {
+            setError(errorMessage(err));
+            return;
+          }
+          setError(errorMessage(err) || 'Could not cancel the change');
+        },
+      },
+    );
+  };
 
   let content;
   if (status.isPending) content = <Skeleton height={220} style={styles.skeleton} />;
   else if (status.isError) content = <ErrorState error={status.error} title="Failed to fetch banking status" onRetry={() => void status.refetch()} />;
   else {
     const s = status.data;
-    const showForm = manager && (editing || !s.hasSetup);
+    const showForm = manager && (editing || !s.hasActiveDestination);
     content = (
       <>
-        {showForm ? (
-          <BankForm hasSetup={s.hasSetup} onDone={() => setEditing(false)} />
-        ) : s.hasSetup ? (
-          <ConfiguredCard status={s} onUpdate={manager ? () => setEditing(true) : undefined} />
+        {error ? (
+          <View style={styles.error} accessibilityRole="alert">
+            <XCircle size={16} color={colors.red600} />
+            <Text size="sm" color={colors.red700} style={styles.flex}>
+              {error}
+            </Text>
+          </View>
         ) : null}
-        {!manager ? <ManagerOnlyNote hasSetup={s.hasSetup} /> : null}
+        {showForm ? (
+          <BankForm hasSetup={s.hasActiveDestination} onDone={() => setEditing(false)} />
+        ) : s.hasActiveDestination ? (
+          <ConfiguredCard status={s} onUpdate={manager ? () => setEditing(true) : () => undefined} onCancel={onCancel} />
+        ) : null}
+        {s.pendingChange ? <PendingChangeCard change={s.pendingChange} onCancel={() => onCancel(s.pendingChange!)} /> : null}
+        {!manager ? <ManagerOnlyNote hasSetup={s.hasActiveDestination} /> : null}
       </>
     );
   }

@@ -43,7 +43,7 @@ export function PaymentScreen() {
         <Text color={colors.gray600}>Manage your bank account and track earnings</Text>
       </View>
 
-      {banking.data && !banking.data.hasSetup ? (
+      {banking.data && !banking.data.hasActiveDestination ? (
         <View style={styles.alert} accessibilityRole="alert">
           <AlertCircle size={20} color={colors.yellow700} />
           <View style={styles.flex}>
