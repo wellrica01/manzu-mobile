@@ -1,10 +1,10 @@
-import { Redirect } from 'expo-router';
-
-import { useIsManager } from '@/features/auth/hooks';
 import { StaffScreen } from '@/features/staff/screens/StaffScreen';
+import { RequireCapability } from '@/components/RequireCapability';
 
 export default function StaffRoute() {
-  const manager = useIsManager();
-  if (!manager) return <Redirect href="/more" />;
-  return <StaffScreen />;
+  return (
+    <RequireCapability cap="team.view">
+      <StaffScreen />
+    </RequireCapability>
+  );
 }

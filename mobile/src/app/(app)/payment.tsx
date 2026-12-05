@@ -1,12 +1,10 @@
-import { Redirect } from 'expo-router';
-
-import { useIsManager } from '@/features/auth/hooks';
 import { PaymentScreen } from '@/features/payouts/screens/PaymentScreen';
+import { RequireCapability } from '@/components/RequireCapability';
 
 export default function PaymentRoute() {
-  const manager = useIsManager();
-
-  if (!manager) return <Redirect href="/more" />;
-
-  return <PaymentScreen />;
+  return (
+    <RequireCapability cap="payouts.view">
+      <PaymentScreen />
+    </RequireCapability>
+  );
 }

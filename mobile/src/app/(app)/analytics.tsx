@@ -1,12 +1,10 @@
-import { Redirect } from 'expo-router';
-
-import { useIsManager } from '@/features/auth/hooks';
 import { AnalyticsScreen } from '@/features/analytics/screens/AnalyticsScreen';
+import { RequireCapability } from '@/components/RequireCapability';
 
 export default function AnalyticsRoute() {
-  const manager = useIsManager();
-
-  if (!manager) return <Redirect href="/more" />;
-
-  return <AnalyticsScreen />;
+  return (
+    <RequireCapability cap="dashboard.revenue">
+      <AnalyticsScreen />
+    </RequireCapability>
+  );
 }
