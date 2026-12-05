@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { BarChart2, ChevronRight, CreditCard, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
+import { BarChart2, ChevronRight, CreditCard, ScrollText, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
@@ -18,6 +18,7 @@ interface MoreItem {
 // Remaining SidebarNav entries (same labels/icons); Staff is new and MANAGER-only.
 const ITEMS: MoreItem[] = [
   { href: '/sales-history', label: 'Sales History', icon: Package },
+  { href: '/activity', label: 'Activity', icon: ScrollText },
   { href: '/analytics', label: 'Analytics', icon: BarChart2, managerOnly: true },
   { href: '/payment', label: 'Payment', icon: CreditCard, managerOnly: true },
   { href: '/profile', label: 'Profile', icon: User },
