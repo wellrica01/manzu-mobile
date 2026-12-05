@@ -1,5 +1,5 @@
 import { useRouter, type Href } from 'expo-router';
-import { BarChart2, ChevronRight, CreditCard, LogOut, Package, Smartphone, User, Users, type LucideIcon } from 'lucide-react-native';
+import { BarChart2, ChevronRight, CreditCard, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
@@ -22,6 +22,7 @@ const ITEMS: MoreItem[] = [
   { href: '/payment', label: 'Payment', icon: CreditCard, managerOnly: true },
   { href: '/profile', label: 'Profile', icon: User },
   { href: '/devices', label: 'Your devices', icon: Smartphone },
+  { href: '/team-devices', label: 'Team devices', icon: ShieldCheck, managerOnly: true },
   { href: '/staff', label: 'Staff', icon: Users, managerOnly: true },
 ];
 
