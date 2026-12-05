@@ -1,9 +1,28 @@
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { exportSalesCsv, fetchSales, salesKeys } from './api';
-import type { SalesFilters } from './types';
+import { dashboardKeys } from '@/features/dashboard/api';
+import { inventoryKeys } from '@/features/inventory/api';
+import { posKeys } from '@/features/pos/api';
+
+import {
+  closeShift,
+  exportSalesCsv,
+  fetchSales,
+  lookupSale,
+  openShift,
+  refundSale,
+  salesKeys,
+  voidSale,
+} from './api';
+import type {
+  CloseShiftRequest,
+  OpenShiftRequest,
+  RefundSaleRequest,
+  SalesFilters,
+  VoidSaleRequest,
+} from './types';
 import { toExportQuery, toSalesQuery } from './utils';
 
 /** Same page size as the web (pagination.limit 20). */
@@ -29,5 +48,64 @@ export function useExportSales() {
       await file.write(csv);
       await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Export sales' });
     },
+  });
+}
+
+// --- P-09 sub-features: void, refund, lookup, shifts ---------------------
+
+/**
+ * Invalidation shared by every write that can change sales, stock or the
+ * dashboard. Same four keys as useRecordSale (features/pos/hooks.ts).
+ */
+function useInvalidateSalesAndStock() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: posKeys.all }),
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
+      queryClient.invalidateQueries({ queryKey: salesKeys.all }),
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+    ]);
+}
+
+export function useVoidSale() {
+  const invalidate = useInvalidateSalesAndStock();
+  return useMutation({
+    mutationFn: ({ saleId, body }: { saleId: number; body: VoidSaleRequest }) => voidSale(saleId, body),
+    onSettled: invalidate,
+  });
+}
+
+export function useRefundSale() {
+  const invalidate = useInvalidateSalesAndStock();
+  return useMutation({
+    mutationFn: ({ saleId, body }: { saleId: number; body: RefundSaleRequest }) => refundSale(saleId, body),
+    onSettled: invalidate,
+  });
+}
+
+/** Lookup by receipt. Disabled when receiptNo is null or ≤ 0. */
+export function useSaleLookup(receiptNo: number | null) {
+  return useQuery({
+    queryKey: [...salesKeys.all, 'lookup', receiptNo],
+    queryFn: ({ signal }) => lookupSale(receiptNo as number, signal),
+    enabled: typeof receiptNo === 'number' && receiptNo > 0,
+    meta: { persist: false },
+  });
+}
+
+export function useOpenShift() {
+  const invalidate = useInvalidateSalesAndStock();
+  return useMutation({
+    mutationFn: (body: OpenShiftRequest) => openShift(body),
+    onSettled: invalidate,
+  });
+}
+
+export function useCloseShift() {
+  const invalidate = useInvalidateSalesAndStock();
+  return useMutation({
+    mutationFn: (body: CloseShiftRequest) => closeShift(body),
+    onSettled: invalidate,
   });
 }

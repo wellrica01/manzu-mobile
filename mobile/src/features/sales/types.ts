@@ -91,3 +91,79 @@ export interface SalesFilters {
   minAmount: string;
   maxAmount: string;
 }
+
+// ---------------------------------------------------------------------------
+// P-09 sub-features: void, refund, lookup, shifts.
+// ---------------------------------------------------------------------------
+
+/** POST /pharmacy/sales/:id/void. */
+export interface VoidSaleRequest {
+  reasonCode: string;
+  note?: string;
+}
+
+export interface VoidSaleResponse {
+  message: string;
+  sale: {
+    id: number;
+    receiptNo: number | null;
+    status: SaleStatus;
+    voidedAt: string;
+    voidReason: string;
+  };
+}
+
+/** POST /pharmacy/sales/:id/refund. */
+export interface RefundLineInput {
+  medicationId: number;
+  /** 1..original quantity for this medication. */
+  quantity: number;
+  /** Default true. False = damaged/customer keeps; the server does not restock. */
+  restock?: boolean;
+}
+
+export interface RefundSaleRequest {
+  lines: RefundLineInput[];
+  reasonCode: string;
+  note?: string;
+}
+
+export interface RefundSaleResponse {
+  message: string;
+  /** Number, not string — distinct from shift kobo fields below. */
+  refundTotalKobo: number;
+  full: boolean;
+  original: { id: number; receiptNo: number | null; status: SaleStatus };
+}
+
+/** GET /pharmacy/sales/lookup?receipt=. */
+export interface LookupSaleResponse {
+  sale: Sale;
+}
+
+/** POST /pharmacy/shifts/open. */
+export interface OpenShiftRequest {
+  openingCashKobo: number;
+}
+
+export interface OpenShiftResponse {
+  message: string;
+  shift: { id: number; openedAt: string };
+}
+
+/** POST /pharmacy/shifts/close. */
+export interface CloseShiftRequest {
+  countedCashKobo: number;
+}
+
+export interface CloseShiftResponse {
+  message: string;
+  /** Kobo fields are strings because the server serialises BigInt as String. */
+  shift: {
+    id: number;
+    closedAt: string;
+    expectedCashKobo: string;
+    countedCashKobo: string;
+    differenceKobo: string;
+  };
+}
