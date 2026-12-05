@@ -1,3 +1,5 @@
+import type { ActorPayload } from '@/lib/capabilities';
+
 // Prisma enums (manzu-b prisma/schema.prisma).
 export type PharmacyUserRole = 'MANAGER' | 'PHARMACIST' | 'ADMIN' | 'STAFF' | 'OWNER' | 'TECHNICIAN';
 export type PharmacyStatus = 'PENDING' | 'VERIFIED' | 'SUSPENDED' | 'REJECTED' | 'CLOSED';
@@ -9,7 +11,7 @@ export interface LoginRequest {
   pin: string;
 }
 
-export interface LoginResponse {
+export interface LoginResponse extends ActorPayload {
   message: string;
   token: string;
   refreshToken: string;
@@ -38,7 +40,7 @@ export interface RefreshRequest {
   refreshToken: string;
 }
 
-export interface RefreshResponse {
+export interface RefreshResponse extends ActorPayload {
   message: string;
   token: string;
   refreshToken: string;
@@ -52,7 +54,7 @@ export interface LogoutRequest {
 }
 
 // GET /api/auth/me — current user + pharmacy (G1).
-export interface MeResponse {
+export interface MeResponse extends ActorPayload {
   user: { id: number; name: string; email: string; role: PharmacyUserRole };
   pharmacy: { id: number; name: string; status?: PharmacyStatus; isActive?: boolean; logoUrl?: string | null };
 }
