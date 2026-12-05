@@ -4,11 +4,12 @@ import { create } from 'zustand';
 import { clearQueryCache } from '@/api/queryClient';
 import type { ProfileResponse } from '@/features/profile/types';
 import { unregisterThisDevice } from '@/features/push/notifications';
+import { type ActorLimits, type ActorPayload, canWithFallback, capVersionChanged, sanitizeCapabilities, sanitizeCapVersion, sanitizeLimits } from '@/lib/capabilities';
 import { decodePharmacyToken, isTokenExpired } from '@/lib/jwt';
 
 import * as authApi from './api';
 import { AUTH_FAILED_MESSAGE, SESSION_EXPIRED_MESSAGE, SESSION_REVOKED_MESSAGE } from './messages';
-import type { LoginResponse, SessionPharmacy, SessionUser } from './types';
+import type { LoginResponse, MeResponse, SessionPharmacy, SessionUser } from './types';
 
 const TOKEN_KEY = 'manzu.pharmacyToken';
 const REFRESH_TOKEN_KEY = 'manzu.pharmacyRefreshToken';
@@ -32,12 +33,18 @@ const secureOptions: SecureStore.SecureStoreOptions = { keychainAccessible: Secu
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
-interface StoredSession {
+interface ActorState {
+  capabilities: string[] | null;
+  limits: ActorLimits | null;
+  capVersion: string | null;
+}
+
+interface StoredSession extends Partial<ActorState> {
   user: SessionUser;
   pharmacy: SessionPharmacy;
 }
 
-interface SessionState {
+interface SessionState extends ActorState {
   status: Status;
   token: string | null;
   refreshToken: string | null;
@@ -49,6 +56,8 @@ interface SessionState {
   hydrate: () => Promise<void>;
   signIn: (response: LoginResponse) => Promise<void>;
   applyProfile: (profile: ProfileResponse) => Promise<void>;
+  /** Applies GET /auth/me: identity plus the server-supplied capabilities, limits and capVersion. */
+  applyMe: (me: MeResponse) => Promise<void>;
   signOut: (message?: string) => Promise<void>;
   /**
    * Attempts to trade the stored refresh token for a new access + refresh pair.
@@ -57,6 +66,24 @@ interface SessionState {
    */
   refreshSession: () => Promise<string | null>;
   consumeAuthMessage: () => string | null;
+}
+
+const emptyActor: ActorState = { capabilities: null, limits: null, capVersion: null };
+
+function actorFromPayload(p: ActorPayload): ActorState {
+  return {
+    capabilities: sanitizeCapabilities(p.capabilities),
+    limits: sanitizeLimits(p.limits),
+    capVersion: sanitizeCapVersion(p.capVersion),
+  };
+}
+
+function actorFromStored(s: StoredSession | null): ActorState {
+  return {
+    capabilities: sanitizeCapabilities(s?.capabilities),
+    limits: sanitizeLimits(s?.limits),
+    capVersion: sanitizeCapVersion(s?.capVersion),
+  };
 }
 
 async function persistSession(session: StoredSession) {
@@ -90,6 +117,7 @@ function toSessionPharmacy(p: { id: number; name: string; status?: SessionPharma
 }
 
 const signedOutState = {
+  ...emptyActor,
   status: 'signedOut' as const,
   token: null,
   refreshToken: null,
@@ -103,6 +131,7 @@ let inFlightRefresh: Promise<string | null> | null = null;
 
 export const useSession = create<SessionState>()((set, get) => ({
   status: 'loading',
+  ...emptyActor,
   token: null,
   refreshToken: null,
   expiresAt: null,
@@ -127,6 +156,9 @@ export const useSession = create<SessionState>()((set, get) => ({
 
       const payload = decodePharmacyToken(token);
       const stored = readStoredSession(rawSession);
+
+      // Restore the stored actor state first, so a refresh can detect a capVersion change that happened while the app was closed.
+      set(actorFromStored(stored));
 
       // Access token missing/expired but refresh token present: try to refresh silently.
       if (!payload || isTokenExpired(payload)) {
@@ -154,6 +186,7 @@ export const useSession = create<SessionState>()((set, get) => ({
         refreshToken,
         expiresAt: payload.exp ? payload.exp * 1000 : null,
         user: stored?.user ?? toSessionUser({ id: payload.userId, name: '', email: '', role: payload.role as SessionUser['role'] }),
+        ...actorFromStored(stored),
         pharmacy: stored?.pharmacy ?? { id: payload.pharmacyId, name: '' },
       });
     } catch {
@@ -164,10 +197,12 @@ export const useSession = create<SessionState>()((set, get) => ({
   signIn: async (response) => {
     const payload = decodePharmacyToken(response.token);
     if (!payload) throw new Error('Received an invalid session token. Please try again.');
+    const actor = actorFromPayload(response);
     await clearQueryCache();
     const session: StoredSession = {
       user: toSessionUser(response.user),
       pharmacy: toSessionPharmacy(response.pharmacy),
+      ...actor,
     };
     await Promise.all([
       SecureStore.setItemAsync(TOKEN_KEY, response.token, secureOptions),
@@ -182,6 +217,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       user: session.user,
       pharmacy: session.pharmacy,
       authMessage: null,
+      ...actor,
     });
   },
 
@@ -191,8 +227,22 @@ export const useSession = create<SessionState>()((set, get) => ({
       user: toSessionUser(user),
       pharmacy: toSessionPharmacy(pharmacy),
     };
-    set(session);
+    set({ user: session.user, pharmacy: session.pharmacy });
+    await persistSession({ ...session, capabilities: get().capabilities, limits: get().limits, capVersion: get().capVersion });
+  },
+
+  applyMe: async (me) => {
+    if (get().status !== 'signedIn') return;
+    const actor = actorFromPayload(me);
+    const capChanged = capVersionChanged(get().capVersion, actor.capVersion);
+    const session: StoredSession = {
+      user: toSessionUser(me.user),
+      pharmacy: toSessionPharmacy(me.pharmacy),
+      ...actor,
+    };
+    set({ user: session.user, pharmacy: session.pharmacy, ...actor });
     await persistSession(session);
+    if (capChanged) await clearQueryCache().catch(() => undefined);
   },
 
   refreshSession: async () => {
@@ -213,9 +263,12 @@ export const useSession = create<SessionState>()((set, get) => ({
           await get().signOut(AUTH_FAILED_MESSAGE);
           return null;
         }
+        const actor = actorFromPayload(result);
+        const capChanged = capVersionChanged(get().capVersion, actor.capVersion);
         const session: StoredSession = {
           user: toSessionUser(result.user),
           pharmacy: toSessionPharmacy(result.pharmacy),
+          ...actor,
         };
         await Promise.all([
           SecureStore.setItemAsync(TOKEN_KEY, result.token, secureOptions),
@@ -229,7 +282,9 @@ export const useSession = create<SessionState>()((set, get) => ({
           expiresAt: payload.exp ? payload.exp * 1000 : null,
           user: session.user,
           pharmacy: session.pharmacy,
+          ...actor,
         });
+        if (capChanged) await clearQueryCache().catch(() => undefined);
         return result.token;
       } catch (err) {
         const apiErr = err as { code?: string; status?: number; isNetwork?: boolean };
@@ -285,6 +340,9 @@ export const useSession = create<SessionState>()((set, get) => ({
 }));
 
 export const useRole = () => useSession((s) => s.user?.role ?? null);
+
+/** Server-supplied capability check; falls back to the legacy role check until capabilities are known. */
+export const useCan = (key: string): boolean => useSession((s) => canWithFallback(s.capabilities, s.user?.role, key));
 
 /** Called by the API client when a request returns 401. Attempts refresh, then signs out if it fails. */
 export async function handleUnauthorizedRefresh(): Promise<boolean> {
