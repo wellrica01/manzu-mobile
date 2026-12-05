@@ -71,3 +71,8 @@ export function openShift(body: OpenShiftRequest): Promise<OpenShiftResponse> {
 export function closeShift(body: CloseShiftRequest): Promise<CloseShiftResponse> {
   return apiRequest<CloseShiftResponse>('/api/pharmacy/shifts/close', { method: 'POST', body });
 }
+
+/** GET /pharmacy/shifts/current. T0, pos.shift. Returns null shift when none is open. */
+export function getCurrentShift(signal?: AbortSignal): Promise<CurrentShiftResponse> {
+  return apiRequest<CurrentShiftResponse>('/api/pharmacy/shifts/current', { signal });
+}

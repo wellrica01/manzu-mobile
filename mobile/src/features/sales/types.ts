@@ -167,3 +167,15 @@ export interface CloseShiftResponse {
     differenceKobo: string;
   };
 }
+
+/** GET /pharmacy/shifts/current (P-09 follow-up). */
+export interface CurrentShift {
+  id: number;
+  openedAt: string;
+  /** String because the server serialises BigInt. */
+  openingCashKobo: string;
+}
+
+export interface CurrentShiftResponse {
+  shift: CurrentShift | null;
+}

@@ -15,7 +15,9 @@ import {
   refundSale,
   salesKeys,
   voidSale,
+  getCurrentShift,
 } from './api';
+
 import type {
   CloseShiftRequest,
   OpenShiftRequest,
@@ -107,5 +109,14 @@ export function useCloseShift() {
   return useMutation({
     mutationFn: (body: CloseShiftRequest) => closeShift(body),
     onSettled: invalidate,
+  });
+}
+
+/** The caller's open shift, or null. Refetches when a shift opens/closes. */
+export function useCurrentShift() {
+  return useQuery({
+    queryKey: [...salesKeys.all, 'shift', 'current'],
+    queryFn: ({ signal }) => getCurrentShift(signal),
+    meta: { persist: false },
   });
 }

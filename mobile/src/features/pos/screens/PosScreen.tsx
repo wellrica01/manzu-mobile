@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { AlertTriangle, Calculator, CheckCircle, DollarSign, History, Search, ShoppingCart, WifiOff, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, Calculator, CheckCircle, Clock, DollarSign, History, Search, ShoppingCart, WifiOff, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,8 @@ import { toApiError } from '@/api/errors';
 import { Button, Screen, Text } from '@/components/ui';
 import type { CatalogMedication } from '@/features/inventory/types';
 import { SaleLookupSheet } from '@/features/sales/components/SaleLookupSheet';
+import { ShiftSheet } from '@/features/sales/components/ShiftSheet';
+import { useCurrentShift } from '@/features/sales/hooks';
 import { formatNairaShort } from '@/lib/format';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius, shadows } from '@/theme';
@@ -74,12 +76,15 @@ export function PosScreen() {
   const online = useIsOnline();
   const { cart, paymentMethod, addItem, setQuantity, removeItem, clearCart, setPaymentMethod, reset } = usePosStore();
   const recordSale = useRecordSale();
+  const currentShift = useCurrentShift();
   const [error, setError] = useState<string | null>(null);
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const [lookupOpen, setLookupOpen] = useState(false);
+  const [shiftOpen, setShiftOpen] = useState(false);
 
   const total = cartTotal(cart);
   const processing = recordSale.isPending;
+  const onShift = !!currentShift.data?.shift;
 
   const add = (med: CatalogMedication) => {
     setError(addItem(med));
@@ -122,6 +127,12 @@ export function PosScreen() {
           </Text>
           <Text color={colors.gray600}>Process walk-in customer sales</Text>
         </View>
+        <Pressable onPress={() => setShiftOpen(true)} accessibilityRole="button" accessibilityLabel="Shift" style={styles.historyButton}>
+          <Clock size={18} color={onShift ? colors.green600 : colors.brandBlue} />
+          <Text size="xs" weight="semibold" color={onShift ? colors.green600 : colors.brandBlue}>
+            {onShift ? 'On shift' : 'Shift'}
+          </Text>
+        </Pressable>
         <Pressable onPress={() => setLookupOpen(true)} accessibilityRole="button" accessibilityLabel="Look up receipt" style={styles.historyButton}>
           <Search size={18} color={colors.brandBlue} />
           <Text size="xs" weight="semibold" color={colors.brandBlue}>
@@ -232,6 +243,7 @@ export function PosScreen() {
         onPress={completeSale}
       />
 
+      {shiftOpen ? <ShiftSheet onClose={() => setShiftOpen(false)} /> : null}
       {lookupOpen ? <SaleLookupSheet onClose={() => setLookupOpen(false)} /> : null}
 
       <ReceiptSheet sale={completedSale} onClose={() => setCompletedSale(null)} />
