@@ -16,6 +16,7 @@ import type {
   SalesResponse,
   VoidSaleRequest,
   VoidSaleResponse,
+  CurrentShiftResponse
 } from './types';
 
 
