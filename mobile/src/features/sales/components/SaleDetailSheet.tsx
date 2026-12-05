@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { AlertTriangle, Banknote, Calendar, CreditCard, FileText, Package, Receipt } from 'lucide-react-native';
+import { AlertTriangle, Banknote, Calendar, CreditCard, FileText, Package, Receipt, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
@@ -11,12 +11,15 @@ import { colors, gradients, radius } from '@/theme';
 import type { Sale } from '../types';
 import { itemCount, receiptText, saleItems } from '../utils';
 import { VoidSaleSheet } from './VoidSaleSheet';
+import { RefundSaleSheet } from './RefundSaleSheet';
 
 // sales-history/page.jsx SaleDetailsModal, built from the list row (GET /sales/:saleId has no route, PLAN.md B7).
 export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose: () => void }) {
   const pharmacyName = useSession((s) => s.pharmacy?.name);
   const canVoid = useCan('pos.void');
   const [voidOpen, setVoidOpen] = useState(false);
+  const canRefund = useCan('pos.refund');
+  const [refundOpen, setRefundOpen] = useState(false);
   if (!sale) return null;
   const items = saleItems(sale);
   const MethodIcon = sale.paymentMethod === 'CASH' ? Banknote : CreditCard;
@@ -25,7 +28,7 @@ export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose:
 
   return (
     <>
-      <Sheet visible={!voidOpen} onClose={onClose}>
+      <Sheet visible={!voidOpen && !refundOpen} onClose={onClose}>
         <LinearGradient colors={gradients.brandText} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.header}>
           <Receipt size={22} color={colors.white} />
           <View>
@@ -117,14 +120,27 @@ export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose:
           <SummaryCell label="Products" value={String(items.length)} bg={colors.purple50} fg={colors.purple600} />
         </View>
 
-        {sale.status === 'COMPLETED' && canVoid ? (
-          <Button
-            title="Void sale"
-            icon={AlertTriangle}
-            variant="destructive"
-            fullWidth
-            onPress={() => setVoidOpen(true)}
-          />
+        {sale.status === 'COMPLETED' && (canVoid || canRefund) ? (
+          <View style={styles.actions}>
+            {canVoid ? (
+              <Button
+                title="Void sale"
+                icon={AlertTriangle}
+                variant="destructive"
+                style={styles.flex}
+                onPress={() => setVoidOpen(true)}
+              />
+            ) : null}
+            {canRefund ? (
+              <Button
+                title="Refund"
+                icon={RotateCcw}
+                variant="default"
+                style={styles.flex}
+                onPress={() => setRefundOpen(true)}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.actions}>
@@ -143,6 +159,15 @@ export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose:
         onClose={() => setVoidOpen(false)}
         onVoided={() => {
           setVoidOpen(false);
+          onClose();
+        }}
+      />
+      <RefundSaleSheet
+        key={sale.id}
+        sale={refundOpen ? sale : null}
+        onClose={() => setRefundOpen(false)}
+        onRefunded={() => {
+          setRefundOpen(false);
           onClose();
         }}
       />
