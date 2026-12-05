@@ -19,10 +19,9 @@ import { bindReactQueryNativeListeners, persistOptions, queryClient } from '@/ap
 import { toastConfig } from '@/components/toast/toastConfig';
 import { useSession } from '@/features/auth/store';
 import { performStepUp, requestStepUp } from '@/features/auth/stepUpStore';
-import { configureNotificationHandler } from '@/features/push/notifications';
 import { DeviceBlocker } from '@/features/devices/DeviceBlocker';
 import { useDeviceBlocker } from '@/features/devices/deviceBlockerStore';
-
+import { configureNotificationHandler } from '@/features/push/notifications';
 
 void SplashScreen.preventAutoHideAsync();
 bindReactQueryNativeListeners();
@@ -56,10 +55,6 @@ export default function RootLayout() {
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <StatusBar style="dark" />
-        <DeviceBlocker />
-          <Stack screenOptions={{ headerShown: false }}>
-        </Stack>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(app)" />
@@ -68,6 +63,7 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
         </Stack>
+        <DeviceBlocker />
         <Toast config={toastConfig} topOffset={56} />
       </SafeAreaProvider>
     </PersistQueryClientProvider>
