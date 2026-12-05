@@ -1,43 +1,47 @@
-import { Mail, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { Mail, MoreHorizontal, Pencil, UserPlus, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { StyleSheet, View } from 'react-native';
 
-import { errorMessage } from '@/api/errors';
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, LoadingState, Screen, Text } from '@/components/ui';
 import { useSession } from '@/features/auth/store';
 import { useIsOnline } from '@/lib/network';
 import { roleLabel } from '@/lib/roles';
 import { colors } from '@/theme';
 
+import { StaffActionsSheet } from '../components/StaffActionsSheet';
+import { StaffCodeSheet } from '../components/StaffCodeSheet';
 import { StaffFormSheet } from '../components/StaffFormSheet';
-import { useDeleteStaff, useStaff } from '../hooks';
-import type { StaffUser } from '../types';
+import { useStaff } from '../hooks';
+import type { StaffStatus, StaffUser } from '../types';
 
-// No web page exists; built on GET /pharmacy/users + /auth/add-user, /auth/users/:id (manager only).
+const STATUS_LABEL: Record<StaffStatus, string> = {
+  ACTIVE: 'Active',
+  INVITED: 'Invited',
+  SUSPENDED: 'Suspended',
+  DISABLED: 'Disabled',
+  REMOVED: 'Removed',
+};
+
+const STATUS_VARIANT: Record<StaffStatus, 'default' | 'secondary' | 'info' | 'warning' | 'destructive'> = {
+  ACTIVE: 'secondary',
+  INVITED: 'info',
+  SUSPENDED: 'warning',
+  DISABLED: 'secondary',
+  REMOVED: 'destructive',
+};
+
+// No web page exists; built on GET /pharmacy/users + the P-06 invite flow.
 export function StaffScreen() {
   const online = useIsOnline();
   const currentUserId = useSession((s) => s.user?.id);
   const staff = useStaff();
-  const deleteMutation = useDeleteStaff();
   const [sheet, setSheet] = useState<{ open: boolean; user: StaffUser | null }>({ open: false, user: null });
+  const [actionsFor, setActionsFor] = useState<StaffUser | null>(null);
+  const [codeSheet, setCodeSheet] = useState<{ title: string; code: string; expiresAt: string } | null>(null);
 
-  const confirmDelete = (user: StaffUser) => {
-    Alert.alert('Remove staff member?', `${user.name} will no longer be able to sign in to this pharmacy.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () =>
-          deleteMutation.mutate(user.id, {
-            onSuccess: () => Toast.show({ type: 'success', text1: 'Staff member removed' }),
-            onError: (err) => Toast.show({ type: 'error', text1: errorMessage(err) || 'Failed to remove staff member' }),
-          }),
-      },
-    ]);
-  };
-
-  const users = staff.data?.users ?? [];
+  // Removed rows are soft-deleted: hide them from the default list. The
+  // backend keeps them so sales and audit history still resolve a name.
+  const users = (staff.data?.users ?? []).filter((u) => u.status !== 'REMOVED');
 
   return (
     <Screen edges={['bottom']} refreshing={staff.isRefetching} onRefresh={() => void staff.refetch()} dataUpdatedAt={staff.dataUpdatedAt || undefined}>
@@ -48,7 +52,7 @@ export function StaffScreen() {
           </Text>
           <Text color={colors.gray600}>Manage who can sign in to your pharmacy</Text>
         </View>
-        <Button title="Add" icon={UserPlus} variant="gradient" disabled={!online} onPress={() => setSheet({ open: true, user: null })} accessibilityLabel="Add staff member" />
+        <Button title="Add" icon={UserPlus} variant="gradient" disabled={!online} onPress={() => setSheet({ open: true, user: null })} accessibilityLabel="Invite staff member" />
       </View>
 
       {staff.isPending ? (
@@ -56,10 +60,11 @@ export function StaffScreen() {
       ) : staff.isError ? (
         <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
       ) : users.length === 0 ? (
-        <EmptyState title="No staff yet" description="Add pharmacists, technicians and staff so they can sign in." icon={Users} actionTitle="Add Staff Member" onAction={() => setSheet({ open: true, user: null })} />
+        <EmptyState title="No staff yet" description="Invite pharmacists, technicians and staff so they can sign in." icon={Users} actionTitle="Invite Staff Member" onAction={() => setSheet({ open: true, user: null })} />
       ) : (
         users.map((user) => {
           const self = user.id === currentUserId;
+          const status: StaffStatus = user.status ?? 'ACTIVE';
           return (
             <Card key={user.id}>
               <CardContent style={styles.row}>
@@ -69,6 +74,8 @@ export function StaffScreen() {
                       {user.name}
                     </Text>
                     {self ? <Badge variant="info" label="You" /> : null}
+                    {status !== 'ACTIVE' ? <Badge variant={STATUS_VARIANT[status]} label={STATUS_LABEL[status]} /> : null}
+                    {user.mustChangePin && status === 'ACTIVE' ? <Badge variant="warning" label="PIN reset pending" /> : null}
                   </View>
                   <View style={styles.nameRow}>
                     <Mail size={12} color={colors.gray500} />
@@ -81,14 +88,7 @@ export function StaffScreen() {
                 {self ? null : (
                   <View style={styles.actions}>
                     <Button title="" icon={Pencil} variant="outline" disabled={!online} onPress={() => setSheet({ open: true, user })} accessibilityLabel={`Edit ${user.name}`} />
-                    <Button
-                      title=""
-                      icon={Trash2}
-                      variant="destructive"
-                      disabled={!online || (deleteMutation.isPending && deleteMutation.variables === user.id)}
-                      onPress={() => confirmDelete(user)}
-                      accessibilityLabel={`Remove ${user.name}`}
-                    />
+                    <Button title="" icon={MoreHorizontal} variant="outline" disabled={!online} onPress={() => setActionsFor(user)} accessibilityLabel={`More actions for ${user.name}`} />
                   </View>
                 )}
               </CardContent>
@@ -98,6 +98,23 @@ export function StaffScreen() {
       )}
 
       <StaffFormSheet visible={sheet.open} user={sheet.user} onClose={() => setSheet((s) => ({ ...s, open: false }))} />
+
+      <StaffActionsSheet
+        user={actionsFor}
+        onClose={() => setActionsFor(null)}
+        onCode={(title, code, expiresAt) => {
+          setActionsFor(null);
+          setCodeSheet({ title, code, expiresAt });
+        }}
+      />
+
+      <StaffCodeSheet
+        visible={!!codeSheet}
+        code={codeSheet?.code ?? null}
+        expiresAt={codeSheet?.expiresAt ?? null}
+        title={codeSheet?.title ?? ''}
+        onClose={() => setCodeSheet(null)}
+      />
     </Screen>
   );
 }
@@ -107,6 +124,6 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   actions: { flexDirection: 'row', gap: 8 },
 });

@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import { errorMessage } from '@/api/errors';
-import { Badge, Button, ChipGroup, Input, PinInput, Sheet, Text } from '@/components/ui';
+import { Button, ChipGroup, Input, Sheet, Text } from '@/components/ui';
 import { useIsOnline } from '@/lib/network';
 import { ASSIGNABLE_ROLES, roleLabel, type AssignableRole } from '@/lib/roles';
 import { colors, radius } from '@/theme';
@@ -36,8 +36,9 @@ export function StaffFormSheet({ visible, user, onClose }: Props) {
   const inviteMutation = useCreateInvitedStaff();
   const pending = editMutation.isPending || inviteMutation.isPending;
 
-  // Create mode uses the invite form (no PIN); edit mode keeps the legacy
-  // staff form (name, email, optional PIN). 7c will unify the two.
+  // Create mode uses the invite form (no PIN); edit mode uses the staff
+  // form (name, email, role). PIN resets go through StaffActionsSheet ->
+  // useResetStaffPin, not this form.
   const editForm = useForm<StaffFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', email: '', pin: '', role: 'STAFF' },
@@ -63,7 +64,7 @@ export function StaffFormSheet({ visible, user, onClose }: Props) {
   const onSubmitEdit = editForm.handleSubmit((values) => {
     if (!user) return;
     editMutation.mutate(
-      { userId: user.id, body: { name: values.name, email: values.email, ...(values.pin ? { pin: values.pin } : {}) } },
+      { userId: user.id, body: { name: values.name, email: values.email, role: values.role } },
       {
         onSuccess: () => {
           Toast.show({ type: 'success', text1: 'Staff member updated' });
@@ -121,28 +122,14 @@ export function StaffFormSheet({ visible, user, onClose }: Props) {
       />
       <View style={styles.field}>
         <Text weight="medium" color={colors.gray900}>
-          Role
+          Role <Text color={colors.danger}>*</Text>
         </Text>
-        <Badge variant="secondary" label={roleLabel(user.role)} />
-        <View style={styles.note}>
-          <Info size={14} color={colors.blue600} />
-          <Text size="xs" color={colors.blue800} style={styles.flex}>
-            {"Role changes ship in the next update. For now, remove the member and invite them again."}
-          </Text>
-        </View>
+        <Controller
+          control={editForm.control}
+          name="role"
+          render={({ field: { value, onChange } }) => <ChipGroup options={ROLE_OPTIONS} value={value} onChange={onChange} segmented />}
+        />
       </View>
-      <Controller
-        control={editForm.control}
-        name="pin"
-        render={({ field: { value, onChange } }) => (
-          <View style={styles.field}>
-            <PinInput label="New 6-Digit PIN (optional)" value={value} onChange={onChange} error={editForm.formState.errors.pin?.message} />
-            <Text size="xs" color={colors.gray500} align="center">
-              Leave blank to keep the current PIN
-            </Text>
-          </View>
-        )}
-      />
       <Button title="Save Changes" loadingTitle="Saving..." variant="gradient" fullWidth loading={pending} disabled={!online} onPress={onSubmitEdit} />
     </Sheet>
   ) : (
