@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { AlertTriangle, Flag, Info, ShieldAlert, ShieldCheck } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
 import { Badge, ChipGroup, EmptyState, ErrorState, LoadingState, Screen, Text } from '@/components/ui';
 import { useCan } from '@/features/auth/store';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 import { useActivity } from '../hooks';
 import type { ActivityCategory, ActivityEvent, ActivitySeverity, ActivityQuery } from '../types';
@@ -43,6 +44,7 @@ type SeverityFilter = (typeof SEVERITY_OPTIONS)[number]['value'];
  * it verbatim and only adds category / severity chrome.
  */
 export function ActivityScreen() {
+  const router = useRouter();
   const canViewAll = useCan('activity.view');
   const canReport = useCan('self.report');
 
@@ -64,11 +66,26 @@ export function ActivityScreen() {
 
   return (
     <Screen edges={[]} contentStyle={styles.screen}>
-      <View style={styles.header}>
-        <Text size="2xl" weight="bold" color={colors.gray900}>
-          Activity
-        </Text>
-        <Text color={colors.gray600}>{canViewAll ? 'Everything that happened in your pharmacy' : 'Your activity'}</Text>
+      <View style={styles.headerRow}>
+        <View style={styles.header}>
+          <Text size="2xl" weight="bold" color={colors.gray900}>
+            Activity
+          </Text>
+          <Text color={colors.gray600}>{canViewAll ? 'Everything that happened in your pharmacy' : 'Your activity'}</Text>
+        </View>
+        {canViewAll ? (
+          <Pressable
+            onPress={() => router.push('/activity/security' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Security overview"
+            style={styles.securityButton}
+          >
+            <ShieldCheck size={18} color={colors.brandBlue} />
+            <Text size="xs" weight="semibold" color={colors.brandBlue}>
+              Security
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.filters}>
@@ -167,7 +184,7 @@ function categoryVariant(category: string): 'default' | 'secondary' | 'destructi
 const styles = StyleSheet.create({
   screen: { padding: 0, gap: 0 },
   flex: { flex: 1, minWidth: 0 },
-  header: { gap: 4, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
+  header: { gap: 4 },
   filters: { gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12 },
@@ -176,4 +193,6 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   separator: { height: 1, backgroundColor: colors.gray100 },
   footer: { alignItems: 'center', paddingVertical: 16 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
+  securityButton: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 56, minHeight: 48, paddingHorizontal: 8, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gray200, backgroundColor: colors.white },
 });
