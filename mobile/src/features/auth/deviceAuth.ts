@@ -90,9 +90,12 @@ export async function enrollThisDevice(email: string): Promise<{ deviceRowId: nu
 
   // Look the row up first so a failure here never leaves a key behind.
   const { devices } = await listMyDevices();
-  const current = devices.find((d) => d.current && !d.revokedAt);
+  const current = devices.find((d) => d.current);
   if (!current) {
     throw new ApiError('This device is not registered yet. Sign out, sign in again, then retry.', 404, 'NOT_FOUND');
+  }
+  if (current.revokedAt) {
+    throw new ApiError('A manager denied this device. Ask them to approve it again.', 403, 'DEVICE_DENIED');
   }
 
   const { publicKeyPem } = await generateAndStore(email);

@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/client';
+import * as Device from 'expo-device';
 
 import type {
   ChallengeResponse,
@@ -13,6 +14,22 @@ import type {
   RegisterResponse,
 } from './types';
 
+/**
+ * Human-readable label for this phone, e.g. "samsung SM-G991B Android 14".
+ * The DB column is VarChar(120), so cap at 100 to leave headroom for the
+ * server-side trim. Returns 'Unknown device' if expo-device gives us nothing
+ * (web, simulators without model info).
+ */
+export function deviceLabel(): string {
+  const parts = [
+    Device.manufacturer,
+    Device.modelName,
+    Device.osName && Device.osVersion ? `${Device.osName} ${Device.osVersion}` : Device.osName,
+  ].filter(Boolean) as string[];
+  const label = parts.join(' ').trim();
+  return (label || 'Unknown device').slice(0, 100);
+}
+
 export function login(credentials: LoginRequest): Promise<LoginResponse> {
   // Same sanitising as manzu-f pharmacyAuthAPI.login.
   const body: LoginRequest = {
@@ -24,6 +41,8 @@ export function login(credentials: LoginRequest): Promise<LoginResponse> {
     body.signature = credentials.signature;
     body.nonce = credentials.nonce;
   }
+  // Issue 7: readable device name instead of the okhttp user-agent.
+  body.deviceInfo = deviceLabel();
   return apiRequest<LoginResponse>('/api/auth/login', { method: 'POST', body, auth: false });
 }
 
@@ -34,7 +53,9 @@ export function register(body: RegisterRequest): Promise<RegisterResponse> {
 
 /** G2: rotates the refresh token. `auth: false` — must not carry the (possibly expired) access token. */
 export function refreshToken(body: RefreshRequest): Promise<RefreshResponse> {
-  return apiRequest<RefreshResponse>('/api/auth/refresh', { method: 'POST', body, auth: false });
+  // Issue 7: keep the label fresh across refreshes too.
+  const withInfo: RefreshRequest = { ...body, deviceInfo: deviceLabel() };
+  return apiRequest<RefreshResponse>('/api/auth/refresh', { method: 'POST', body: withInfo, auth: false });
 }
 
 /** G2: revokes the login chain. Idempotent, so a stale token is fine. */
@@ -46,7 +67,6 @@ export function logout(body: LogoutRequest): Promise<{ message: string }> {
 export function getMe(): Promise<MeResponse> {
   return apiRequest<MeResponse>('/api/auth/me');
 }
-
 
 export interface StepUpRequest {
   pin: string;

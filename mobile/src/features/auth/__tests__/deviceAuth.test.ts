@@ -124,9 +124,9 @@ describe('enrollThisDevice', () => {
     expect(m.generate).not.toHaveBeenCalled();
   });
 
-  it('a revoked current row is not usable', async () => {
+  it('a revoked current row is rejected with DEVICE_DENIED', async () => {
     m.listMyDevices.mockResolvedValue({ devices: [{ id: 9, current: true, revokedAt: '2026-01-01' }] });
-    await expect(enrollThisDevice(EMAIL)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(enrollThisDevice(EMAIL)).rejects.toMatchObject({ code: 'DEVICE_DENIED' });
     expect(m.generate).not.toHaveBeenCalled();
   });
 

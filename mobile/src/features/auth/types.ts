@@ -12,6 +12,7 @@ export interface LoginRequest {
   /** P-16: base64 DER signature over `nonce`, from the enrolled device key. Additive: the PIN is still required. */
   signature?: string;
   nonce?: string;
+  deviceInfo?: string;
 }
 
 export interface LoginResponse extends ActorPayload {
@@ -41,6 +42,7 @@ export interface SessionPharmacy {
 // POST /api/auth/refresh — rotates the refresh token (G2).
 export interface RefreshRequest {
   refreshToken: string;
+  deviceInfo?: string;
 }
 
 export interface RefreshResponse extends ActorPayload {
