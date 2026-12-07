@@ -71,12 +71,12 @@ export interface CatalogQuery {
 /** PATCH /api/pharmacy/medications/:medicationId (upsert) — the body the web InventoryForm sends. */
 export interface UpsertInventoryRequest {
   /** Integer ≥ 0. */
-  stock: number;
+  stock?: number;
   /** ≥ 0, 2 dp (the form requires > 0). */
   price: number;
-  batchNumber: string;
+  batchNumber?: string;
   /** YYYY-MM-DD. */
-  expiryDate: string;
+  expiryDate?: string;
 }
 
 export interface UpsertInventoryResponse {
@@ -113,6 +113,7 @@ export interface ReceiveStockRequest {
   /** YYYY-MM-DD. */
   expiryDate: string;
   note?: string;
+  price?: number;
 }
 
 export interface AdjustStockRequest {

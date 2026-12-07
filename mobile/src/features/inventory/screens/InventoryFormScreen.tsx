@@ -147,10 +147,18 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
   const submitReceive = () => {
     const v = validateReceive(form);
     if (v) return setError(v);
+    const isNew = !item.isStocked;
+    const priceNum = Number(form.price);
+    if (isNew && !(priceNum > 0)) return setError('Price must be greater than 0');
     receive.mutate(
       {
         medicationId: item.medicationId,
-        body: { quantity: parseInt(form.amount, 10), batchNumber: form.batchNumber.trim(), expiryDate: form.expiryDate },
+        body: {
+          quantity: parseInt(form.amount, 10),
+          batchNumber: form.batchNumber.trim(),
+          expiryDate: form.expiryDate,
+          ...(isNew ? { price: priceNum } : {}),
+        },
       },
       { onSuccess: () => onSuccess('Stock received'), onError },
     );
@@ -171,11 +179,8 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
   const submitPrice = () => {
     const v = validatePrice(form);
     if (v) return setError(v);
-    // PATCH with price only; stock is undefined so updateOrCreateMedication
-    // skips the stock branch and writes the price. Over-cap changes may 403
-    // on the server; the same APPROVAL_REQUIRED handler surfaces it.
     upsert.mutate(
-      { medicationId: item.medicationId, body: { stock: item.stock ?? 0, price: parseFloat(form.price), batchNumber: form.batchNumber.trim(), expiryDate: form.expiryDate } },
+      { medicationId: item.medicationId, body: { price: parseFloat(form.price) } },
       { onSuccess: () => onSuccess('Price updated'), onError },
     );
   };
@@ -270,14 +275,17 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
               editable={!pending}
             />
           </View>
-          <Input
-            label="Price per Unit (₦)"
-            value={form.price}
-            onChangeText={(v) => setField('price', v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            editable={!pending}
-          />
+          {!item.isStocked ? (
+            <Input
+              label="Price per Unit (₦)"
+              required
+              value={form.price}
+              onChangeText={(v) => setField('price', v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              editable={!pending}
+            />
+          ) : null}
           {showStockValue ? (
             <View style={styles.valueBox}>
               <Text size="xs" weight="medium" color={colors.gray700}>Total Stock Value:</Text>
