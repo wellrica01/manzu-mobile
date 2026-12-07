@@ -40,6 +40,8 @@ export type ApiErrorCode =
   | 'COOLING_OFF'
   | 'APP_UPDATE_REQUIRED'
   | 'OUTSIDE_OPERATING_HOURS'
+  // P-16: this device has no active key (never enrolled, or revoked).
+  | 'SIGNATURE_INVALID'
   | (string & {});
 
 export class ApiError extends Error {
@@ -123,6 +125,8 @@ function defaultMessage(status: number, code?: ApiErrorCode, retryAfter?: string
       return 'Your role cannot do this.';
     case 'OUTSIDE_OPERATING_HOURS':
       return 'This pharmacy is outside its operating hours.';
+    case 'SIGNATURE_INVALID':
+      return 'This device\u2019s key is not recognised. Set up this device again.';
     default:
       break;
   }

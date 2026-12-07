@@ -1,17 +1,19 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { deviceKeys } from '@/features/devices/api';
 import { profileQueryOptions } from '@/features/profile/api';
 import { isManager } from '@/lib/roles';
 
-import { getMe, login, register } from './api';
+import { getMe, register } from './api';
+import { enrollThisDevice, loginWithDevice } from './deviceAuth';
 import { useRole, useSession } from './store';
 import type { LoginRequest, RegisterRequest } from './types';
 
 export function useLogin() {
   const signIn = useSession((s) => s.signIn);
   return useMutation({
-    mutationFn: (values: LoginRequest) => login(values),
+    mutationFn: (values: LoginRequest & { useDevice?: boolean }) => loginWithDevice(values),
     onSuccess: (data) => signIn(data),
   });
 }
@@ -63,6 +65,16 @@ export function useSessionValidation() {
   }, [profile.data, applyProfile]);
 
   return { me, profile };
+}
+
+/** P-16: create this phone's key and register it for the signed-in user. Safe to run again. */
+export function useRegisterDeviceKey() {
+  const email = useSession((s) => s.user?.email ?? '');
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => enrollThisDevice(email),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: deviceKeys.self() }),
+  });
 }
 
 export function useIsManager(): boolean {

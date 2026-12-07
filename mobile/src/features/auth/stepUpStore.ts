@@ -24,6 +24,12 @@ export interface StepUpToken {
 
 const tokens = new Map<string, StepUpToken>();
 
+/** The backend sends expiresAt as an ISO string; older fixtures pass epoch ms. Garbage falls back to the 5-minute TTL. */
+export function toEpochMs(expiresAt: string | number): number {
+  const ms = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
+  return Number.isFinite(ms) ? ms : Date.now() + 5 * 60 * 1000;
+}
+
 export function setStepUpToken(entry: StepUpToken): void {
   tokens.set(entry.scope, entry);
 }
@@ -101,7 +107,7 @@ export function useStepUpRequest(): StepUpRequestState {
 export async function performStepUp(scope: string, pin: string): Promise<string | null> {
   try {
     const granted = await stepUpApi({ pin, scope });
-    setStepUpToken({ ...granted, scope });
+    setStepUpToken({ ...granted, scope, expiresAt: toEpochMs(granted.expiresAt) });
     return granted.token;
   } catch {
     return null;

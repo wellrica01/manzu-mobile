@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "ng.manzu.pharmacy"
+      "bundleIdentifier": "ng.manzu.pharmacy",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Manzu uses Face ID to confirm it is you."
+      }
     },
     "android": {
       "adaptiveIcon": {

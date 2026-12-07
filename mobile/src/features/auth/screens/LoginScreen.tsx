@@ -1,16 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { LogIn } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Image, KeyboardAvoidingView, Platform, StyleSheet, Switch, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
-import { errorMessage } from '@/api/errors';
 import { Button, Card, CardContent, CardHeader, Input, PinInput, Screen, Text } from '@/components/ui';
 import { useIsOnline } from '@/lib/network';
 import { colors, gradients } from '@/theme';
 
+import { deviceFailureMessage } from '../deviceAuth';
+import { hasKey } from '../deviceKey';
 import { useLogin } from '../hooks';
 import { loginSchema, type LoginFormValues } from '../schemas';
 import { useSession } from '../store';
@@ -27,15 +28,20 @@ export function LoginScreen() {
     defaultValues: { email: '', pin: '' },
   });
 
+  // P-16: offer device sign-in only when this phone holds a key for the typed email.
+  const emailValue = useWatch({ control, name: 'email' });
+  const deviceKeyAvailable = useMemo(() => hasKey(emailValue ?? ''), [emailValue]);
+  const [useDevice, setUseDevice] = useState(true);
+
   useEffect(() => {
     const message = consumeAuthMessage();
     if (message) Toast.show({ type: 'error', text1: message });
   }, [consumeAuthMessage]);
 
   const onSubmit = handleSubmit((values) => {
-    loginMutation.mutate(values, {
+    loginMutation.mutate({ ...values, useDevice: deviceKeyAvailable && useDevice }, {
       onSuccess: () => Toast.show({ type: 'success', text1: 'Login successful!' }),
-      onError: (err) => Toast.show({ type: 'error', text1: errorMessage(err) || 'Login failed. Please try again.' }),
+      onError: (err) => Toast.show({ type: 'error', text1: deviceFailureMessage(err, 'login') }),
     });
   });
 
@@ -85,6 +91,19 @@ export function LoginScreen() {
                   <PinInput label="6-Digit PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.pin?.message} />
                 )}
               />
+              {deviceKeyAvailable ? (
+                <View style={styles.deviceRow}>
+                  <View style={styles.deviceText}>
+                    <Text size="sm" weight="bold" color={colors.brandBlue}>
+                      Sign in with this device
+                    </Text>
+                    <Text size="xs" color={colors.gray500}>
+                      Uses your fingerprint or phone passcode, together with your PIN.
+                    </Text>
+                  </View>
+                  <Switch value={useDevice} onValueChange={setUseDevice} accessibilityLabel="Sign in with this device" />
+                </View>
+              ) : null}
               <Button
                 title="Sign In"
                 loadingTitle="Signing in..."
@@ -116,4 +135,6 @@ const styles = StyleSheet.create({
   logo: { width: 32, height: 36 },
   title: { marginBottom: 24 },
   form: { gap: 24 },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  deviceText: { flex: 1, gap: 2 },
 });

@@ -9,6 +9,9 @@ export type PharmacyType = 'COMMUNITY' | 'HOSPITAL' | 'SPECIALTY' | 'PMV';
 export interface LoginRequest {
   email: string;
   pin: string;
+  /** P-16: base64 DER signature over `nonce`, from the enrolled device key. Additive: the PIN is still required. */
+  signature?: string;
+  nonce?: string;
 }
 
 export interface LoginResponse extends ActorPayload {
@@ -77,3 +80,17 @@ export interface RegisterRequest {
 
 /** Same shape as LoginResponse (status 201). */
 export type RegisterResponse = LoginResponse;
+
+// P-16 (manzu-backend C2-C5). POST /auth/challenge (signed in) and POST /auth/login-challenge (signed out).
+export interface ChallengeResponse {
+  nonce: string;
+  /** ISO timestamp. Nonces live about 60 seconds and are single-use. */
+  expiresAt: string;
+}
+
+// POST /auth/devices/:id/key. publicKey is PEM SPKI; signature is over the nonce.
+export interface RegisterDeviceKeyRequest {
+  publicKey: string;
+  signature: string;
+  nonce: string;
+}

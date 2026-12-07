@@ -18,7 +18,7 @@ import { configureApiClient } from '@/api/client';
 import { bindReactQueryNativeListeners, persistOptions, queryClient } from '@/api/queryClient';
 import { toastConfig } from '@/components/toast/toastConfig';
 import { useSession } from '@/features/auth/store';
-import { performStepUp, requestStepUp } from '@/features/auth/stepUpStore';
+import { performStepUpForScope, requestStepUpForScope } from '@/features/auth/deviceAuth';
 import { DeviceBlocker } from '@/features/devices/DeviceBlocker';
 import { useDeviceBlocker } from '@/features/devices/deviceBlockerStore';
 import { configureNotificationHandler } from '@/features/push/notifications';
@@ -29,8 +29,8 @@ configureNotificationHandler();
 configureApiClient({
   getToken: () => useSession.getState().token,
   onUnauthorized: () => useSession.getState().refreshSession().then((t) => !!t),
-  onStepUpRequired: (scope) => requestStepUp(scope),
-  performStepUp: (scope, pin) => performStepUp(scope, pin),
+  onStepUpRequired: (scope) => requestStepUpForScope(scope),
+  performStepUp: (scope, pin) => performStepUpForScope(scope, pin),
   onDeviceApprovalRequired: () => useDeviceBlocker.getState().setState('pending'),
   onDeviceDenied: () => useDeviceBlocker.getState().setState('denied'),
 });
