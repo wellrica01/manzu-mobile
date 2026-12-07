@@ -5,6 +5,7 @@ import Toast from 'react-native-toast-message';
 
 import { errorMessage } from '@/api/errors';
 import { Button, Card, CardContent, EmptyState, ErrorState, LoadingState, Screen, Text } from '@/components/ui';
+import { EnrollDeviceKeyCard } from '@/features/auth/EnrollDeviceKeyCard';
 import { useIsOnline } from '@/lib/network';
 import { colors } from '@/theme';
 
@@ -58,6 +59,8 @@ export function MyDevicesScreen() {
         </Text>
         <Text color={colors.gray600}>Devices signed in to your account</Text>
       </View>
+
+      <EnrollDeviceKeyCard />
 
       {devices.isPending ? (
         <LoadingState label="Loading devices..." />
