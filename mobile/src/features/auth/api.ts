@@ -12,6 +12,7 @@ import type {
   RegisterDeviceKeyRequest,
   RegisterRequest,
   RegisterResponse,
+  AcceptInviteRequest,
 } from './types';
 
 /**
@@ -49,6 +50,15 @@ export function login(credentials: LoginRequest): Promise<LoginResponse> {
 export function register(body: RegisterRequest): Promise<RegisterResponse> {
   const user = { ...body.user, email: body.user.email.trim().toLowerCase() };
   return apiRequest<RegisterResponse>('/api/auth/register', { method: 'POST', body: { ...body, user }, auth: false });
+}
+
+/** P-06: an invited user sets their PIN with the manager's code. Returns a full session, like login. */
+export function acceptInvite(body: AcceptInviteRequest): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>('/api/auth/invite/accept', {
+    method: 'POST',
+    body: { email: body.email.trim().toLowerCase(), code: body.code.trim().toUpperCase(), pin: body.pin },
+    auth: false,
+  });
 }
 
 /** G2: rotates the refresh token. `auth: false` — must not carry the (possibly expired) access token. */

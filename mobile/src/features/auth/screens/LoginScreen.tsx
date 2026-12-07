@@ -120,6 +120,7 @@ export function LoginScreen() {
                 </Text>
               ) : null}
               <Button title="Don't have an account? Register" variant="ghost" fullWidth onPress={() => router.push('/register')} />
+              <Button title="Have an invite code? Join your pharmacy" variant="ghost" fullWidth onPress={() => router.push('/accept-invite')} />
             </CardContent>
           </Card>
         </View>

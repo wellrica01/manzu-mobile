@@ -83,6 +83,13 @@ export interface RegisterRequest {
 /** Same shape as LoginResponse (status 201). */
 export type RegisterResponse = LoginResponse;
 
+// POST /api/auth/invite/accept — public; the invite code is the credential.
+export interface AcceptInviteRequest {
+  email: string;
+  code: string;
+  pin: string;
+}
+
 // P-16 (manzu-backend C2-C5). POST /auth/challenge (signed in) and POST /auth/login-challenge (signed out).
 export interface ChallengeResponse {
   nonce: string;

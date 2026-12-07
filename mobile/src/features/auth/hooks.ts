@@ -5,10 +5,10 @@ import { deviceKeys } from '@/features/devices/api';
 import { profileQueryOptions } from '@/features/profile/api';
 import { isManager } from '@/lib/roles';
 
-import { getMe, register } from './api';
 import { enrollThisDevice, loginWithDevice } from './deviceAuth';
 import { useRole, useSession } from './store';
-import type { LoginRequest, RegisterRequest } from './types';
+import { acceptInvite, getMe, register } from './api';
+import type { AcceptInviteRequest, LoginRequest, RegisterRequest } from './types';
 
 export function useLogin() {
   const signIn = useSession((s) => s.signIn);
@@ -23,6 +23,15 @@ export function useRegister() {
   const signIn = useSession((s) => s.signIn);
   return useMutation({
     mutationFn: (values: RegisterRequest) => register(values),
+    onSuccess: (data) => signIn(data),
+  });
+}
+
+/** P-06: an invited user sets their PIN with the manager's code; the server returns a session. */
+export function useAcceptInvite() {
+  const signIn = useSession((s) => s.signIn);
+  return useMutation({
+    mutationFn: (values: AcceptInviteRequest) => acceptInvite(values),
     onSuccess: (data) => signIn(data),
   });
 }
