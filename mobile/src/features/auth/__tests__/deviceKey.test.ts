@@ -55,6 +55,13 @@ describe('spkiBase64ToPem', () => {
     verifier.update(nonce);
     expect(verifier.verify(spkiBase64ToPem(spkiB64), sig, 'base64')).toBe(true);
   });
+
+  it('does not double-wrap input that is already PEM (the library default)', () => {
+    const once = spkiBase64ToPem(spkiB64);
+    const twice = spkiBase64ToPem(once);
+    expect(twice).toBe(once);
+    expect(() => createPublicKey(twice)).not.toThrow();
+  });
 });
 
 describe('isDeviceKeySupported', () => {

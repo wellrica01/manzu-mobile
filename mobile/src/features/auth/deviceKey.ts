@@ -53,9 +53,15 @@ export function aliasFor(email: string): string {
   return `${ALIAS_PREFIX}${String(email).trim().toLowerCase()}`;
 }
 
-/** base64 SPKI DER -> PEM ("-----BEGIN PUBLIC KEY-----", 64-column body). */
-export function spkiBase64ToPem(base64Spki: string): string {
-  const body = base64Spki.replace(/\s+/g, '').match(/.{1,64}/g)?.join('\n') ?? '';
+/** SPKI key material -> PEM ("-----BEGIN PUBLIC KEY-----", 64-column body).
+ *  Tolerates input that is already PEM (the library's default) by stripping any
+ *  header/footer first, so it can never double-wrap. */
+export function spkiBase64ToPem(input: string): string {
+  const b64 = input
+    .replace(/-----BEGIN [A-Z ]+-----/g, '')
+    .replace(/-----END [A-Z ]+-----/g, '')
+    .replace(/\s+/g, '');
+  const body = b64.match(/.{1,64}/g)?.join('\n') ?? '';
   return `-----BEGIN PUBLIC KEY-----\n${body}\n-----END PUBLIC KEY-----\n`;
 }
 
@@ -83,7 +89,7 @@ export function isDeviceKeySupported(): boolean {
 /** Public key (PEM SPKI) for this user on this phone, or null when none exists. */
 export function getPublicKeyPem(email: string): string | null {
   try {
-    const b64 = DeviceCrypto.getPublicKey(aliasFor(email));
+    const b64 = DeviceCrypto.getPublicKey(aliasFor(email), { format: 'BASE64' });
     return b64 ? spkiBase64ToPem(b64) : null;
   } catch {
     return null;
