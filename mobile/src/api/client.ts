@@ -60,6 +60,9 @@ interface ClientHooks {
    * on another device) has revoked this device; the host signs out at once.
    */
   onDeviceDenied?: () => void;
+
+  /** Fired on 401 ACCOUNT_SUSPENDED / SESSION_REVOKED: the host signs out at once. */
+  onSessionTerminated?: () => void;
 }
 
 let hooks: ClientHooks = { getToken: () => null, onUnauthorized: async () => false };
@@ -202,6 +205,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         }
       }
     }
+  }
+
+  if (!result.ok && auth && result.status === 401 && isTerminalSessionCode(result.error)) {
+    hooks.onSessionTerminated?.();
   }
 
   // 403 device blockers. Fired for every request from a pending or denied

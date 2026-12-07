@@ -22,10 +22,12 @@ import { performStepUpForScope, requestStepUpForScope } from '@/features/auth/de
 import { DeviceBlocker } from '@/features/devices/DeviceBlocker';
 import { useDeviceBlocker } from '@/features/devices/deviceBlockerStore';
 import { configureNotificationHandler } from '@/features/push/notifications';
+import { SESSION_REVOKED_MESSAGE } from '@/features/auth/messages';
 
 void SplashScreen.preventAutoHideAsync();
 bindReactQueryNativeListeners();
 configureNotificationHandler();
+let signingOut = false;
 configureApiClient({
   getToken: () => useSession.getState().token,
   onUnauthorized: () => useSession.getState().refreshSession().then((t) => !!t),
@@ -33,6 +35,11 @@ configureApiClient({
   performStepUp: (scope, pin) => performStepUpForScope(scope, pin),
   onDeviceApprovalRequired: () => useDeviceBlocker.getState().setState('pending'),
   onDeviceDenied: () => useDeviceBlocker.getState().setState('denied'),
+  onSessionTerminated: () => {
+    if (signingOut || !useSession.getState().token) return;
+    signingOut = true;
+    void useSession.getState().signOut(SESSION_REVOKED_MESSAGE).finally(() => { signingOut = false; });
+  },
 });
 
 export default function RootLayout() {

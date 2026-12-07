@@ -126,24 +126,28 @@ export function TeamDevicesScreen() {
                     {item.platform ? `${item.platform} · ` : ''}Last seen {formatRelative(item.lastSeenAt)}
                   </Text>
                 </View>
-                {isPending(item) ? (
+                {(!item.trusted || item.revokedAt) || !item.revokedAt ? (
                   <View style={styles.actions}>
-                    <Button
-                      title=""
-                      icon={Check}
-                      variant="default"
-                      disabled={!online || (busyId === item.id)}
-                      onPress={() => doApprove(item)}
-                      accessibilityLabel={`Approve ${describe(item)}`}
-                    />
-                    <Button
-                      title=""
-                      icon={X}
-                      variant="destructive"
-                      disabled={!online || (busyId === item.id)}
-                      onPress={() => doDeny(item)}
-                      accessibilityLabel={`Deny ${describe(item)}`}
-                    />
+                    {(!item.trusted || item.revokedAt) ? (
+                      <Button
+                        title=""
+                        icon={Check}
+                        variant="default"
+                        disabled={!online || (busyId === item.id)}
+                        onPress={() => doApprove(item)}
+                        accessibilityLabel={`Approve ${describe(item)}`}
+                      />
+                    ) : null}
+                    {!item.revokedAt ? (
+                      <Button
+                        title=""
+                        icon={X}
+                        variant="destructive"
+                        disabled={!online || (busyId === item.id)}
+                        onPress={() => doDeny(item)}
+                        accessibilityLabel={`Deny ${describe(item)}`}
+                      />
+                    ) : null}
                   </View>
                 ) : null}
               </CardContent>
