@@ -1,12 +1,14 @@
-import { KeyRound, Mail, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { Crown, KeyRound, Mail, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { Alert } from 'react-native';
 import Toast from 'react-native-toast-message';
 
-import { errorMessage } from '@/api/errors';
+import { errorMessage, toApiError } from '@/api/errors';
 import { Button, Sheet } from '@/components/ui';
+import { useIsManager } from '@/features/auth/hooks';
+import { useSession } from '@/features/auth/store';
 import { useIsOnline } from '@/lib/network';
 
-import { useDeleteStaff, useInviteStaff, useReactivateStaff, useResetStaffPin, useSuspendStaff } from '../hooks';
+import { useDeleteStaff, useInviteStaff, useReactivateStaff, useResetStaffPin, useSuspendStaff, useTransferManager } from '../hooks';
 import type { StaffUser } from '../types';
 
 /**
@@ -39,10 +41,14 @@ export function StaffActionsSheet({
   const reactivate = useReactivateStaff();
   const resetPin = useResetStaffPin();
   const remove = useDeleteStaff();
+  const transfer = useTransferManager();
+  const isManager = useIsManager();
+  const myId = useSession((st) => st.user?.id);
 
   if (!user) return null;
 
-  const pending = invite.isPending || suspend.isPending || reactivate.isPending || resetPin.isPending || remove.isPending;
+  const pending =
+    invite.isPending || suspend.isPending || reactivate.isPending || resetPin.isPending || remove.isPending || transfer.isPending;
   const onError = (err: unknown) => Toast.show({ type: 'error', text1: errorMessage(err) || 'Something went wrong' });
 
   const doInvite = () =>
@@ -62,6 +68,48 @@ export function StaffActionsSheet({
       onSuccess: (res) => onCode('New PIN code', res.code, res.expiresAt),
       onError,
     });
+
+  /**
+   * 7d: hand the manager role to this person (T3). The client collects the PIN, then a
+   * fingerprint-signed challenge from this phone's device key (client.ts -> deviceAuth.ts).
+   * The server demotes the caller to PHARMACIST and signs BOTH users out, so on success
+   * this phone signs out too.
+   */
+  const confirmTransfer = () =>
+    Alert.alert(
+      'Make ' + user.name + ' the manager?',
+      'You will become a pharmacist and both of you will be signed out. You will confirm with your PIN and this phone\u2019s fingerprint or passcode.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Transfer',
+          style: 'destructive',
+          onPress: () => {
+            if (!myId) return;
+            transfer.mutate(
+              { fromUserId: myId, toUserId: user.id },
+              {
+                onSuccess: () => {
+                  onClose();
+                  void useSession
+                    .getState()
+                    .signOut('Manager role transferred. Sign in again to continue with your new role.');
+                },
+                onError: (err) => {
+                  const code = toApiError(err).code;
+                  if (code === 'STEP_UP_REQUIRED' || code === 'STEP_UP_INVALID') {
+                    // Cancelled or failed confirmation; the reason was already shown. Nothing changed.
+                    Toast.show({ type: 'info', text1: 'Not confirmed', text2: 'The manager role was not changed.' });
+                    return;
+                  }
+                  onError(err);
+                },
+              },
+            );
+          },
+        },
+      ],
+    );
 
   const confirmSuspend = () =>
     Alert.alert('Suspend staff member?', `${user.name} will be signed out immediately and cannot sign in until reactivated.`, [
@@ -125,6 +173,17 @@ export function StaffActionsSheet({
             disabled={!online}
             onPress={doResetPin}
           />
+          {isManager && myId !== user.id && String(user.role).toUpperCase() !== 'MANAGER' ? (
+            <Button
+              title="Make manager"
+              icon={Crown}
+              variant="default"
+              fullWidth
+              loading={transfer.isPending}
+              disabled={!online}
+              onPress={confirmTransfer}
+            />
+          ) : null}
           <Button
             title="Suspend"
             icon={ShieldOff}

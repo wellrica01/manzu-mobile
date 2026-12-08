@@ -42,7 +42,7 @@ function formatDateTime(iso: string): string {
  * In the mobile UI today:
  *   - Display: bank name + last four + account name.
  *   - Cancel a PENDING change: T2 (works via step-up).
- *   - Setup / update: T3 (APPROVAL_REQUIRED today, will work after P-16).
+ *   - Setup / update: T3 (PIN + fingerprint-signed device challenge, P-16).
  */
 function ConfiguredCard({ status, onUpdate, onCancel }: { status: BankingStatus; onUpdate: () => void; onCancel: (change: PendingBankChange) => void }) {
   return (
@@ -166,10 +166,14 @@ function BankForm({ hasSetup, onDone }: { hasSetup: boolean; onDone: () => void 
         },
         onError: (err) => {
           const apiErr = toApiError(err);
+          if (apiErr.code === 'STEP_UP_REQUIRED' || apiErr.code === 'STEP_UP_INVALID') {
+            // PIN + device confirmation was cancelled or failed (the reason was already
+            // shown). Nothing was saved.
+            setError('Not confirmed, so your bank details were not changed. Tap the button to try again.');
+            return;
+          }
           if (apiErr.code === 'APPROVAL_REQUIRED') {
-            // T3 is not issuable until P-16 (device-bound login); this is the
-            // honest message until then.
-            setError('Changing the bank account needs manager approval on a trusted device. Use the web portal for now.');
+            setError('Changing the bank account needs this phone set up as a trusted device. Open Your devices, tap Set up this device, then try again.');
             return;
           }
           setError(errorMessage(err));
