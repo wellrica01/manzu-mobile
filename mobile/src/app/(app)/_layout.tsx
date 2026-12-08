@@ -10,6 +10,7 @@ export default function AppLayout() {
   usePushRegistration();
   useNotificationObserver();
   return (
+    <>
     <Stack
       screenOptions={{
         headerTintColor: colors.brandBlue,
@@ -30,7 +31,10 @@ export default function AppLayout() {
       <Stack.Screen name="activity" options={{ title: 'Activity' }} />
       <Stack.Screen name="activity/security" options={{ title: 'Security' }} />
       <Stack.Screen name="team-devices" options={{ title: 'Team devices' }} />
-      <StepUpSheet />
     </Stack>
+    {/* Must be a sibling of the Stack: a Stack renders only Stack.Screen children, so a sheet
+        placed inside it never mounts and every PIN prompt hangs forever. */}
+    <StepUpSheet />
+    </>
   );
 }

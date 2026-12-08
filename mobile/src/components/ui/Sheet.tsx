@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardInset } from '@/lib/keyboard';
 import { colors, radius } from '@/theme';
 
 import { Text } from './Text';
@@ -19,12 +20,15 @@ interface SheetProps {
 // Bottom sheet replacing the web's centred modal dialogs (bg-black/50, rounded-xl, shadow-2xl).
 export function Sheet({ visible, onClose, title, children, locked }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardInset();
   const close = () => {
     if (!locked) onClose();
   };
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        {/* Android: lift the sheet by however much of it the keyboard really covers. */}
+        <View ref={kb.containerRef} collapsable={false} style={[styles.flex, kb.inset ? { paddingBottom: kb.inset } : null]}>
         <Pressable style={styles.backdrop} onPress={close} disabled={locked} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.handle} />
@@ -38,9 +42,17 @@ export function Sheet({ visible, onClose, title, children, locked }: SheetProps)
               </Pressable>
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" bounces={false}>
+          <ScrollView
+            ref={kb.scrollRef}
+            onScroll={kb.onScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+          >
             {children}
           </ScrollView>
+        </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>

@@ -86,11 +86,12 @@ export function StaffActionsSheet({
           style: 'destructive',
           onPress: () => {
             if (!myId) return;
+            // Close this sheet first so the PIN prompt is not stacked on another modal.
+            onClose();
             transfer.mutate(
               { fromUserId: myId, toUserId: user.id },
               {
                 onSuccess: () => {
-                  onClose();
                   void useSession
                     .getState()
                     .signOut('Manager role transferred. Sign in again to continue with your new role.');
