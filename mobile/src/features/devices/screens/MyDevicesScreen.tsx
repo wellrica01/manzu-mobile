@@ -88,7 +88,7 @@ export function MyDevicesScreen() {
                 </Text>
                 <Text size="xs" color={colors.gray500}>
                   First seen {formatRelative(device.firstSeenAt)}
-                  {device.trusted ? ' · Approved' : ' · Pending approval'}
+                  {device.revokedAt ? ' · Denied' : device.trusted ? ' · Approved' : ' · Pending approval'}
                 </Text>
               </View>
               <Button

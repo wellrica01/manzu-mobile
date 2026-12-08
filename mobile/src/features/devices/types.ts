@@ -19,6 +19,8 @@ export interface Device {
   revokedAt: string | null;
   /** Set for the device the current request is on. Server-provided. */
   current?: boolean;
+  /** True when a device public key is registered for this row (own-devices list only). */
+  hasKey?: boolean;
 }
 
 /**

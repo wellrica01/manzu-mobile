@@ -105,9 +105,7 @@ function PendingChangeCard({ change, onCancel }: { change: PendingBankChange; on
         <DetailRow label="Name match" value={change.nameMatch} />
         {!isReview ? <DetailRow label="Activates at" value={formatDateTime(change.holdUntil)} /> : null}
       </View>
-      {!isReview ? (
-        <Button title="Cancel this change" variant="outline" onPress={onCancel} />
-      ) : null}
+      <Button title={isReview ? 'Cancel this request' : 'Cancel this change'} variant="outline" onPress={onCancel} />
     </Card>
   );
 }

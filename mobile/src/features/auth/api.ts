@@ -1,5 +1,6 @@
 import { apiRequest } from '@/api/client';
 import * as Device from 'expo-device';
+import { Platform } from 'react-native';
 
 import type {
   ChallengeResponse,
@@ -16,18 +17,20 @@ import type {
 } from './types';
 
 /**
- * Human-readable label for this phone, e.g. "samsung SM-G991B Android 14".
- * The DB column is VarChar(120), so cap at 100 to leave headroom for the
- * server-side trim. Returns 'Unknown device' if expo-device gives us nothing
- * (web, simulators without model info).
+ * Human-readable label for this phone, e.g. "Infinix X6728B (Android 15)".
+ * Do NOT use Device.osName: on some Android builds it is Build.VERSION.BASE_OS, which can be
+ * the whole build fingerprint ("Infinix/X6728B-OP/Infinix-X6728B:15/AP3A...").
+ * Some phones repeat the maker in the model name, so it is added only when missing.
+ * The DB column is VarChar(120); capped at 100 to leave headroom.
  */
 export function deviceLabel(): string {
-  const parts = [
-    Device.manufacturer,
-    Device.modelName,
-    Device.osName && Device.osVersion ? `${Device.osName} ${Device.osVersion}` : Device.osName,
-  ].filter(Boolean) as string[];
-  const label = parts.join(' ').trim();
+  const maker = (Device.manufacturer ?? '').trim();
+  const model = (Device.modelName ?? '').trim();
+  const name = maker && model && !model.toLowerCase().startsWith(maker.toLowerCase()) ? `${maker} ${model}` : model || maker;
+  const os = Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iOS' : '';
+  const osVersion = (Device.osVersion ?? '').trim();
+  const system = os && osVersion ? `${os} ${osVersion}` : os;
+  const label = system ? (name ? `${name} (${system})` : system) : name;
   return (label || 'Unknown device').slice(0, 100);
 }
 
