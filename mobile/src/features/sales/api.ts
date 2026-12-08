@@ -36,12 +36,22 @@ export function recordSale(body: RecordSaleRequest, idempotencyKey: string): Pro
 
 /** CSV text (Transaction ID,Date,Time,Items Count,Total Amount,Payment Method). */
 export function exportSalesCsv(query: SalesExportQuery): Promise<string> {
-  return apiRequest<string>('/api/pharmacy/sales/export', { query: { ...query }, responseType: 'text', timeoutMs: 60_000 });
+  // T2: the server asks for the PIN (403 STEP_UP_REQUIRED); the scope lets client.ts collect it and retry.
+  return apiRequest<string>('/api/pharmacy/sales/export', {
+    query: { ...query },
+    responseType: 'text',
+    timeoutMs: 60_000,
+    stepUpScope: 'sales.export',
+  });
 }
 
-/** POST /pharmacy/sales/:id/void. T1, pos.void, no step-up. */
+/** POST /pharmacy/sales/:id/void. pos.void; the server asks for a PIN (T2), collected via stepUpScope. */
 export function voidSale(saleId: number, body: VoidSaleRequest): Promise<VoidSaleResponse> {
-  return apiRequest<VoidSaleResponse>(`/api/pharmacy/sales/${saleId}/void`, { method: 'POST', body });
+  return apiRequest<VoidSaleResponse>(`/api/pharmacy/sales/${saleId}/void`, {
+    method: 'POST',
+    body,
+    stepUpScope: 'pos.void',
+  });
 }
 
 /**

@@ -15,7 +15,7 @@ import type { Sale } from '../types';
 const REASON_OPTIONS = VOID_REASONS.map((r) => ({ value: r.value, label: r.label }));
 
 /**
- * P-03 slice 12b: void a sale. T1 pos.void, no step-up. Restores stock.
+ * P-03 slice 12b: void a sale. pos.void with a PIN confirmation (stepUpScope). Restores stock.
  *
  * The server refuses if the sale is already voided or refunded (CONFLICT)
  * or if the caller lacks pos.void (FORBIDDEN_CAPABILITY). The sheet shows
