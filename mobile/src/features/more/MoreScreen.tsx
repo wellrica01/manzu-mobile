@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
 import { useIsManager } from '@/features/auth/hooks';
 import { useSession } from '@/features/auth/store';
+import { CounterModeCard } from '@/features/counter/CounterModeCard';
+import { useCounterStore } from '@/features/counter/counterStore';
 import { useLockStore } from '@/features/lock/lockStore';
 import { NotificationsCard } from '@/features/push/NotificationsCard';
 import { colors, radius } from '@/theme';
@@ -34,6 +36,7 @@ export function MoreScreen() {
   const user = useSession((s) => s.user);
   const pharmacy = useSession((s) => s.pharmacy);
   const signOut = useSession((s) => s.signOut);
+  const counterMode = useCounterStore((s) => s.enabled);
 
   return (
     <Screen>
@@ -78,8 +81,10 @@ export function MoreScreen() {
 
       <NotificationsCard />
 
+      {manager ? <CounterModeCard /> : null}
+
       <Button title="Lock app" variant="outline" icon={Lock} size="lg" fullWidth onPress={() => useLockStore.getState().lock()} />
-      <Button title="Logout" variant="logout" icon={LogOut} size="lg" fullWidth onPress={() => void signOut()} />
+      <Button title={counterMode ? 'Switch user' : 'Logout'} variant="logout" icon={LogOut} size="lg" fullWidth onPress={() => void signOut()} />
       <Text size="xs" color={colors.gray400} align="center">
         © 2026 Manzu Pharmacy
       </Text>

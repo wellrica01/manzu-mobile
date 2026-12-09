@@ -5,7 +5,9 @@ import { AppState } from 'react-native';
 import { clearQueryCache } from '@/api/queryClient';
 import { useSession } from '@/features/auth/store';
 
-import { isHardLocked, isIdle, isMoneyRoute, MONEY_IDLE_MS, normalizeLockAfterSeconds, shouldLock } from './lockPolicy';
+import { useCounterStore } from '@/features/counter/counterStore';
+
+import { idleLimitMs, isHardLocked, isIdle, isMoneyRoute, normalizeLockAfterSeconds, shouldLock } from './lockPolicy';
 import { isLockSuspended, readLastActive, useLockStore } from './lockStore';
 
 const IDLE_CHECK_MS = 10 * 1000;
@@ -88,7 +90,11 @@ export function useAppLock(): { onTouch: () => void } {
     const timer = setInterval(() => {
       if (useLockStore.getState().locked || isLockSuspended()) return;
       if (!isMoneyRoute(pathRef.current)) return;
-      if (isIdle(lastTouch.current, Date.now(), MONEY_IDLE_MS)) useLockStore.getState().lock();
+      const counter = useCounterStore.getState().enabled;
+      if (!isIdle(lastTouch.current, Date.now(), idleLimitMs(counter))) return;
+      // P-15: on a shared till an idle money screen hands the counter back to the picker, not to this person's PIN pad.
+      if (counter) void useSession.getState().signOut();
+      else useLockStore.getState().lock();
     }, IDLE_CHECK_MS);
     return () => clearInterval(timer);
   }, []);

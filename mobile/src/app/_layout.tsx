@@ -18,6 +18,7 @@ import { configureApiClient } from '@/api/client';
 import { bindReactQueryNativeListeners, persistOptions, queryClient } from '@/api/queryClient';
 import { toastConfig } from '@/components/toast/toastConfig';
 import { useSession } from '@/features/auth/store';
+import { useCounterStore } from '@/features/counter/counterStore';
 import { performStepUpForScope, requestStepUpForScope } from '@/features/auth/deviceAuth';
 import { DeviceBlocker } from '@/features/devices/DeviceBlocker';
 import { useDeviceBlocker } from '@/features/devices/deviceBlockerStore';
@@ -45,10 +46,12 @@ configureApiClient({
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
   const status = useSession((s) => s.status);
-  const ready = (fontsLoaded || !!fontError) && status !== 'loading';
+  const counterHydrated = useCounterStore((s) => s.hydrated);
+  const ready = (fontsLoaded || !!fontError) && status !== 'loading' && counterHydrated;
 
   useEffect(() => {
     void useSession.getState().hydrate();
+    void useCounterStore.getState().hydrate();
   }, []);
 
   useEffect(() => {

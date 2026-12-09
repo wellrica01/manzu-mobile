@@ -8,6 +8,9 @@ import Toast from 'react-native-toast-message';
 
 import { toApiError } from '@/api/errors';
 import { Button, Card, CardContent, CardHeader, Input, PinInput, Screen, Text } from '@/components/ui';
+import { CounterLogin } from '@/features/counter/CounterLogin';
+import { showsCounterLogin } from '@/features/counter/counterPolicy';
+import { useCounterStore } from '@/features/counter/counterStore';
 import { useIsOnline } from '@/lib/network';
 import { colors, gradients } from '@/theme';
 
@@ -23,6 +26,11 @@ export function LoginScreen() {
   const online = useIsOnline();
   const loginMutation = useLogin();
   const consumeAuthMessage = useSession((s) => s.consumeAuthMessage);
+  const counterEnabled = useCounterStore((s) => s.enabled);
+  const counterRoster = useCounterStore((s) => s.roster);
+  // P-15: the email form is one tap away, so a manager can always get in to turn counter mode off.
+  const [forceEmail, setForceEmail] = useState(false);
+  const counterLogin = showsCounterLogin({ enabled: counterEnabled, roster: counterRoster }) && !forceEmail;
 
   const { control, handleSubmit, formState } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -61,6 +69,9 @@ export function LoginScreen() {
             Pharmacy Login
           </Text>
 
+          {counterLogin ? (
+            <CounterLogin roster={counterRoster} onUseEmail={() => setForceEmail(true)} />
+          ) : (
           <Card elevated>
             <CardHeader tinted>
               <LogIn size={18} color={colors.primary} />
@@ -128,6 +139,7 @@ export function LoginScreen() {
               <Button title="Have an invite code? Join your pharmacy" variant="ghost" fullWidth onPress={() => router.push('/accept-invite')} />
             </CardContent>
           </Card>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Screen>

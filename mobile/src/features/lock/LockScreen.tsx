@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/errors';
 import { BrandLogo, Button, Text } from '@/components/ui';
 import { PinInput } from '@/components/ui/PinInput';
+import { useCounterStore } from '@/features/counter/counterStore';
 import { stepUp } from '@/features/auth/api';
 import { useSession } from '@/features/auth/store';
 import { colors } from '@/theme';
@@ -26,6 +27,7 @@ export function LockScreen() {
   const lockedAt = useLockStore((s) => s.lockedAt);
   const user = useSession((s) => s.user);
   const signOut = useSession((s) => s.signOut);
+  const counterMode = useCounterStore((s) => s.enabled);
 
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -122,7 +124,7 @@ export function LockScreen() {
 
             <PinInput value={pin} onChange={setPin} error={error} onSubmit={() => void submitPin()} label="Enter your PIN" />
             <Button title="Unlock with PIN" fullWidth loading={busy} loadingTitle="Checking…" disabled={pin.length < 6} onPress={() => void submitPin()} />
-            <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
+            <Button title={counterMode ? 'Switch user' : 'Sign out'} variant="ghost" onPress={() => void signOut()} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
