@@ -62,7 +62,8 @@ export function verifyBankAccount(body: VerifyAccountRequest): Promise<VerifyAcc
     method: 'POST',
     body,
     timeoutMs: 30_000,
-    stepUpScope: 'banking.verify',
+    // No step-up: verify only resolves an account name. The PIN and device signature are asked
+    // once, when the account is saved (banking.update, T3).
   });
 }
 

@@ -205,6 +205,11 @@ describe('performStepUpForScope', () => {
 });
 
 describe('deviceFailureMessage', () => {
+  it('SIGNATURE_REQUIRED tells the user to turn the device switch on', () => {
+    const msg = deviceFailureMessage(new ApiError('x', 403, 'SIGNATURE_REQUIRED'), 'login');
+    expect(msg).toContain('Sign in with this device');
+    expect(msg.toLowerCase()).toContain('turn on');
+  });
   it('login: unverified device sign-in points to the PIN-only toggle', () => {
     const msg = deviceFailureMessage(new ApiError('x', 403, 'STEP_UP_INVALID'), 'login');
     expect(msg).toContain('PIN only');

@@ -137,7 +137,10 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
 
   const text = await response.text();
   let parsed: unknown = undefined;
-  if (text && options.responseType !== 'text') {
+  // A text download (CSV export) is not JSON on success, but an ERROR body always is. Parse it
+  // regardless, otherwise STEP_UP_REQUIRED (and every other error code) is lost and the PIN
+  // prompt never opens.
+  if (text && (options.responseType !== 'text' || !response.ok)) {
     try {
       parsed = JSON.parse(text);
     } catch {

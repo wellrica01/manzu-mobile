@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, Switch, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
+import { toApiError } from '@/api/errors';
 import { Button, Card, CardContent, CardHeader, Input, PinInput, Screen, Text } from '@/components/ui';
 import { useIsOnline } from '@/lib/network';
 import { colors, gradients } from '@/theme';
@@ -41,7 +42,11 @@ export function LoginScreen() {
   const onSubmit = handleSubmit((values) => {
     loginMutation.mutate({ ...values, useDevice: deviceKeyAvailable && useDevice }, {
       onSuccess: () => Toast.show({ type: 'success', text1: 'Login successful!' }),
-      onError: (err) => Toast.show({ type: 'error', text1: deviceFailureMessage(err, 'login') }),
+      onError: (err) => {
+        // The server wants the device signature from this phone: put the switch back on.
+        if (toApiError(err).code === 'SIGNATURE_REQUIRED') setUseDevice(true);
+        Toast.show({ type: 'error', text1: deviceFailureMessage(err, 'login') });
+      },
     });
   });
 

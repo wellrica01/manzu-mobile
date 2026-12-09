@@ -42,6 +42,9 @@ export function deviceFailureMessage(err: unknown, context: DeviceFailureContext
       ? 'This device\u2019s key is not recognised. Turn off \u201CSign in with this device\u201D to use your PIN only, or set up this device again.'
       : 'This device\u2019s key is not recognised. Set up this device again, then retry.';
   }
+  if (apiErr.code === 'SIGNATURE_REQUIRED') {
+    return 'This phone is set up for device sign-in. Turn on \u201CSign in with this device\u201D and try again.';
+  }
   if (context === 'login' && apiErr.code === 'STEP_UP_INVALID') {
     return 'Device sign-in did not verify. Try again, or turn off \u201CSign in with this device\u201D to use your PIN only.';
   }

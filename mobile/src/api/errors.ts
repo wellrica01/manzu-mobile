@@ -42,6 +42,8 @@ export type ApiErrorCode =
   | 'OUTSIDE_OPERATING_HOURS'
   // P-16: this device has no active key (never enrolled, or revoked).
   | 'SIGNATURE_INVALID'
+  // P-16: this phone holds a device key, so PIN-only sign-in is refused (SEC_LOGIN_SIGNATURE=enforce).
+  | 'SIGNATURE_REQUIRED'
   | (string & {});
 
 export class ApiError extends Error {
@@ -127,6 +129,8 @@ function defaultMessage(status: number, code?: ApiErrorCode, retryAfter?: string
       return 'This pharmacy is outside its operating hours.';
     case 'SIGNATURE_INVALID':
       return 'This device\u2019s key is not recognised. Set up this device again.';
+    case 'SIGNATURE_REQUIRED':
+      return 'This phone is set up for device sign-in. Turn on \u201CSign in with this device\u201D and try again.';
     default:
       break;
   }
