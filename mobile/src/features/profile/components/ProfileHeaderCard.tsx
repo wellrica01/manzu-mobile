@@ -6,6 +6,7 @@ import Toast from 'react-native-toast-message';
 
 import { errorMessage } from '@/api/errors';
 import { Badge, Button, Card, CardContent, Text } from '@/components/ui';
+import { withLockSuspended } from '@/features/lock/lockStore';
 import { useIsOnline } from '@/lib/network';
 import { colors, radius } from '@/theme';
 
@@ -25,7 +26,7 @@ export function ProfileHeaderCard({ profile, manager }: { profile: ProfileRespon
 
   // Web handleLogoChange: image files only, max 5MB.
   const pickLogo = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+    const result = await withLockSuspended(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 }));
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return;
     if (asset.fileSize && asset.fileSize > MAX_LOGO_BYTES) {

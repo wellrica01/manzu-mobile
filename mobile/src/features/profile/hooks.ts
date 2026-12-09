@@ -7,7 +7,7 @@ export function useProfile() {
 }
 
 export function useOperatingHours() {
-  return useQuery({ queryKey: profileKeys.operatingHours(), queryFn: ({ signal }) => getOperatingHours(signal) });
+  return useQuery({ queryKey: profileKeys.operatingHours(), queryFn: ({ signal }) => getOperatingHours(signal), meta: { persist: true } });
 }
 
 /** Invalidating ['profile'] also refreshes the session (useSessionValidation applies the profile). */

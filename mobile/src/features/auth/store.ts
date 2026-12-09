@@ -7,6 +7,8 @@ import { unregisterThisDevice } from '@/features/push/notifications';
 import { type ActorLimits, type ActorPayload, canWithFallback, capVersionChanged, sanitizeCapabilities, sanitizeCapVersion, sanitizeLimits } from '@/lib/capabilities';
 import { decodePharmacyToken, isTokenExpired } from '@/lib/jwt';
 
+import { useLockStore } from '@/features/lock/lockStore';
+
 import * as authApi from './api';
 import { AUTH_FAILED_MESSAGE, SESSION_EXPIRED_MESSAGE, SESSION_REVOKED_MESSAGE } from './messages';
 import { clearStepUpTokens } from './stepUpStore';
@@ -200,6 +202,8 @@ export const useSession = create<SessionState>()((set, get) => ({
     if (!payload) throw new Error('Received an invalid session token. Please try again.');
     const actor = actorFromPayload(response);
     await clearQueryCache();
+    // P-14: a fresh sign-in starts unlocked; a restored session (hydrate) stays locked until useAppLock decides.
+    useLockStore.getState().beginSession();
     const session: StoredSession = {
       user: toSessionUser(response.user),
       pharmacy: toSessionPharmacy(response.pharmacy),
@@ -330,6 +334,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       );
     }
     set({ ...signedOutState, authMessage: message ?? null });
+    useLockStore.getState().endSession();
     await Promise.allSettled([wipeSecureStorage(), clearQueryCache(), Promise.resolve(clearStepUpTokens())]);
   },
 

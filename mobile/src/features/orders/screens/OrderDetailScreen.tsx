@@ -16,6 +16,7 @@ import { ConfirmStatusSheet } from '../components/ConfirmStatusSheet';
 import { DETAIL_CANCEL_REASONS, STATUS_LABELS, STATUS_OPTIONS, dialogCapitalize, statusOptionsFor } from '../constants';
 import { useOrder, useRevealOrderContact, useUpdateOrderStatus } from '../hooks';
 import type { OrderDetail, UpdatableOrderStatus } from '../types';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 function isImageFile(url: string | null | undefined): boolean {
   return !!url && /\.(jpe?g|png|gif|webp)$/i.test(url);
@@ -66,6 +67,7 @@ function InfoRow({ icon: Icon, label, value, onPress }: { icon: LucideIcon; labe
 }
 
 export function OrderDetailScreen() {
+  useSecureScreen();
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = Number(id);
   const query = useOrder(orderId);

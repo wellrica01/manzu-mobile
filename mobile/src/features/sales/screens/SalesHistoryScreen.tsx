@@ -15,9 +15,11 @@ import { SalesHeader } from '../components/SalesHeader';
 import { useExportSales, useSales } from '../hooks';
 import type { Sale, SalesFilters } from '../types';
 import { activeQuickDate, EMPTY_SALES_FILTERS, quickDateFilters, type QuickDate } from '../utils';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 // pos/sales-history/page.jsx. Infinite scroll replaces Previous/Next; the detail sheet uses the list row.
 export function SalesHistoryScreen() {
+  useSecureScreen();
   const online = useIsOnline();
   const [filters, setFilters] = useState<SalesFilters>(EMPTY_SALES_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);

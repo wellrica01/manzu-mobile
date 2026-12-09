@@ -11,7 +11,7 @@ export function useBankingStatus() {
 }
 
 export function useBanks(enabled: boolean) {
-  return useQuery({ queryKey: payoutKeys.banks(), queryFn: ({ signal }) => getBanks(signal), enabled, staleTime: 24 * 60 * 60 * 1000 });
+  return useQuery({ queryKey: payoutKeys.banks(), queryFn: ({ signal }) => getBanks(signal), enabled, meta: { persist: true }, staleTime: 24 * 60 * 60 * 1000 });
 }
 
 export function usePayoutHistory() {

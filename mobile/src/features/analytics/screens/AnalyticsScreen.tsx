@@ -12,9 +12,11 @@ import { ChartCard, RevenueTrendChart, StatusDonut, TopMedsChart } from '../comp
 import { useAnalytics } from '../hooks';
 import type { AnalyticsRange } from '../types';
 import { ANALYTICS_RANGES } from '../utils';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 // Server-side aggregation (G8): one call to GET /api/pharmacy/analytics per range.
 export function AnalyticsScreen() {
+  useSecureScreen();
   const [range, setRange] = useState<AnalyticsRange>('30d');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');

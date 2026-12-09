@@ -10,6 +10,7 @@ import { colors } from '@/theme';
 
 import { useApproveTeamDevice, useDenyTeamDevice, useTeamDevices } from '../hooks';
 import type { TeamDevice } from '../types';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 /**
  * P-03 slice 8c-1: manager view of team devices. Approve / deny pending
@@ -19,6 +20,7 @@ import type { TeamDevice } from '../types';
  * PIN via the step-up sheet, so no extra UI here.
  */
 export function TeamDevicesScreen() {
+  useSecureScreen();
   const online = useIsOnline();
   const devices = useTeamDevices();
   const approve = useApproveTeamDevice();

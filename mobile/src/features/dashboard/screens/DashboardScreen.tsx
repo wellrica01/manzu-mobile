@@ -18,9 +18,11 @@ import { MetricCard, OnlineOrdersCard } from '../components/MetricCards';
 import { LowStockCard, TopSellingCard } from '../components/MedicationLists';
 import { RecentActivityCard } from '../components/RecentActivityCard';
 import { InventoryStatusCard, RevenueTodayCard } from '../components/SummaryCards';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 // Mirrors manzu-f app/pharmacy/(dashboard)/dashboard/page.jsx, stacked vertically.
 export function DashboardScreen() {
+  useSecureScreen();
   const router = useRouter();
   const manager = useIsManager();
   const queryClient = useQueryClient();

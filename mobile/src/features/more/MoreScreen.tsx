@@ -1,10 +1,11 @@
 import { useRouter, type Href } from 'expo-router';
-import { BarChart2, ChevronRight, CreditCard, ScrollText, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
+import { BarChart2, ChevronRight, CreditCard, ScrollText, Lock, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
 import { useIsManager } from '@/features/auth/hooks';
 import { useSession } from '@/features/auth/store';
+import { useLockStore } from '@/features/lock/lockStore';
 import { NotificationsCard } from '@/features/push/NotificationsCard';
 import { colors, radius } from '@/theme';
 
@@ -77,6 +78,7 @@ export function MoreScreen() {
 
       <NotificationsCard />
 
+      <Button title="Lock app" variant="outline" icon={Lock} size="lg" fullWidth onPress={() => useLockStore.getState().lock()} />
       <Button title="Logout" variant="logout" icon={LogOut} size="lg" fullWidth onPress={() => void signOut()} />
       <Text size="xs" color={colors.gray400} align="center">
         © 2026 Manzu Pharmacy

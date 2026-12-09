@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useSession } from '@/features/auth/store';
+import { useLockStore } from '@/features/lock/lockStore';
+import { can } from '@/lib/capabilities';
 import { dashboardKeys } from '@/features/dashboard/api';
 import { orderKeys } from '@/features/orders/api';
 import { PUSH_ENABLED } from '@/lib/flags';
@@ -40,7 +42,16 @@ export function useNotificationObserver() {
     if (!PUSH_ENABLED) return;
     const open = (notification: Notifications.Notification) => {
       const href = hrefForNotification(notification.request.content.data);
-      if (href) router.push(href);
+      if (!href) return;
+      // P-14: a tap can only open what this person may see (the server still scopes the order to the pharmacy).
+      const caps = useSession.getState().capabilities;
+      if (caps && !can(caps, 'orders.view')) return;
+      // P-14: never open a screen over the lock. Hold the target until unlock.
+      if (useLockStore.getState().locked) {
+        useLockStore.getState().setPendingHref(href);
+        return;
+      }
+      router.push(href);
     };
 
     const last = Notifications.getLastNotificationResponse();

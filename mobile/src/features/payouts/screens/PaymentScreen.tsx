@@ -12,6 +12,7 @@ import { EarningsTab } from '../components/EarningsTab';
 import { PayoutMetricCards } from '../components/PayoutMetricCards';
 import { PayoutsTab } from '../components/PayoutsTab';
 import { useBankingStatus } from '../hooks';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 type Tab = 'earnings' | 'payouts' | 'bank';
 const TABS: { value: Tab; label: string }[] = [
@@ -22,6 +23,7 @@ const TABS: { value: Tab; label: string }[] = [
 
 // (dashboard)/payment/page.jsx split into Earnings · Payouts · Bank tabs.
 export function PaymentScreen() {
+  useSecureScreen();
   const queryClient = useQueryClient();
   const summary = useQuery(payoutSummaryQueryOptions);
   const banking = useBankingStatus();

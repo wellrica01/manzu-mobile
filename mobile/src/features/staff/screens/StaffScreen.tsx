@@ -13,6 +13,7 @@ import { StaffCodeSheet } from '../components/StaffCodeSheet';
 import { StaffFormSheet } from '../components/StaffFormSheet';
 import { useStaff } from '../hooks';
 import type { StaffStatus, StaffUser } from '../types';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 const STATUS_LABEL: Record<StaffStatus, string> = {
   ACTIVE: 'Active',
@@ -32,6 +33,7 @@ const STATUS_VARIANT: Record<StaffStatus, 'default' | 'secondary' | 'info' | 'wa
 
 // No web page exists; built on GET /pharmacy/users + the P-06 invite flow.
 export function StaffScreen() {
+  useSecureScreen();
   const online = useIsOnline();
   const currentUserId = useSession((s) => s.user?.id);
   const staff = useStaff();

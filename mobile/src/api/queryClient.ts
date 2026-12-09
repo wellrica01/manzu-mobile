@@ -36,10 +36,12 @@ export const queryPersister = createAsyncStoragePersister({
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister: queryPersister,
   maxAge: DAY,
-  buster: 'v1',
+  buster: 'v2', // v2 (P-14): allowlist; wipes everything the old denylist persisted
   dehydrateOptions: {
     shouldDehydrateMutation: () => false,
-    shouldDehydrateQuery: (query) => query.state.status === 'success' && query.meta?.persist !== false,
+    // Allowlist (P-14): only queries that opt in with `meta: { persist: true }` reach disk.
+    // Orders, sales, revenue, payouts, team and profile data never do.
+    shouldDehydrateQuery: (query) => query.state.status === 'success' && query.meta?.persist === true,
   },
 };
 

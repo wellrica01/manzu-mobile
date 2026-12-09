@@ -11,6 +11,8 @@ export const LIMIT_KEYS = [
   'priceChangeCapPct',
   'refundLimitKobo',
   'bankHoldHours',
+  // P-14: idle lock. Not sent by the backend yet; the app falls back to 60 seconds.
+  'lockAfterSeconds',
 ] as const;
 
 export type LimitKey = (typeof LIMIT_KEYS)[number];

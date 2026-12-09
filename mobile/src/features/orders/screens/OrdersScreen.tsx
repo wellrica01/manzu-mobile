@@ -17,6 +17,7 @@ import { OrdersHeader, type OrderStats } from '../components/OrdersHeader';
 import { BULK_CANCEL_REASONS, EMPTY_FILTERS, MAX_BULK_ORDERS, STATUS_LABELS } from '../constants';
 import { useBulkUpdateOrders, useOrders } from '../hooks';
 import type { OrderFilters, OrderSummary, UpdatableOrderStatus } from '../types';
+import { useSecureScreen } from '@/features/lock/useSecureScreen';
 
 const plural = (n: number) => (n > 1 ? 's' : '');
 
@@ -35,6 +36,7 @@ function computeStats(orders: OrderSummary[]): OrderStats {
 }
 
 export function OrdersScreen() {
+  useSecureScreen();
   const router = useRouter();
   const online = useIsOnline();
   const [filters, setFilters] = useState<OrderFilters>({ ...EMPTY_FILTERS });

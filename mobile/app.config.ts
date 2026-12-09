@@ -18,6 +18,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
   ]);
 
+  // P-14: fingerprint / face prompt for the app lock (the Android USE_BIOMETRIC permission comes with the library).
+  plugins.push(['expo-local-authentication', { faceIDPermission: 'Manzu uses Face ID to unlock the app.' }]);
+
   return {
     ...config,
     name: config.name ?? 'Manzu Pharmacy',
@@ -26,6 +29,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: { ...config.extra, ...(projectId ? { eas: { projectId } } : {}) },
     android: {
       ...config.android,
+      // P-14: stops `adb backup` from copying app data (SecureStore / AsyncStorage) off the phone.
+      allowBackup: false,
       googleServicesFile: './google-services.json',
     },
   };
