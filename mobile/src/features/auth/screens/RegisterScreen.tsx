@@ -159,8 +159,8 @@ export function RegisterScreen() {
                 <>
                   {textField('userName', 'Your Full Name', { placeholder: 'Pharmacy manager name', autoCapitalize: 'words', autoComplete: 'name' })}
                   {textField('email', 'Email', { placeholder: 'you@example.com', keyboardType: 'email-address', autoCapitalize: 'none', autoComplete: 'email', textContentType: 'emailAddress' })}
-                  <Controller control={control} name="pin" render={({ field: { value, onChange } }) => <PinInput label="Create 6-Digit PIN" value={value} onChange={onChange} error={errors.pin?.message} />} />
-                  <Controller control={control} name="confirmPin" render={({ field: { value, onChange } }) => <PinInput label="Confirm PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={errors.confirmPin?.message} />} />
+                  <Controller control={control} name="pin" render={({ field: { value, onChange } }) => <PinInput fill label="Create 6-Digit PIN" value={value} onChange={onChange} error={errors.pin?.message} />} />
+                  <Controller control={control} name="confirmPin" render={({ field: { value, onChange } }) => <PinInput fill label="Confirm PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={errors.confirmPin?.message} />} />
                   <Text size="xs" color={colors.gray500}>
                     You will be the pharmacy manager. New pharmacies start as pending until Manzu verifies them.
                   </Text>

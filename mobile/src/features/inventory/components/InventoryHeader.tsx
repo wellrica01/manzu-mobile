@@ -1,35 +1,12 @@
-import { AlertCircle, AlertTriangle, CheckCircle, DollarSign, Filter, Package, Search, X, type LucideIcon } from 'lucide-react-native';
+import { AlertCircle, AlertTriangle, CheckCircle, DollarSign, Filter, Package, Search, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { StatCard, Text } from '@/components/ui';
 import { formatNairaShort } from '@/lib/format';
-import { colors, fonts, radius, shadows } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
+import { LOW_STOCK_THRESHOLD } from '../constants';
 import type { CatalogSummary, InventoryFilters, StockFilter } from '../types';
-
-function StatCard({ icon: Icon, label, value, color, active, onPress }: { icon: LucideIcon; label: string; value: string | number; color: string; active?: boolean; onPress?: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityState={onPress ? { selected: !!active } : undefined}
-      style={[styles.stat, shadows.sm, { borderColor: active ? color : colors.gray200, borderWidth: active ? 2 : 1 }]}
-    >
-      <View style={[styles.statIcon, { backgroundColor: `${color}20` }]}>
-        <Icon size={16} color={color} />
-      </View>
-      <View style={styles.flex}>
-        <Text size="xs" weight="medium" color={colors.gray600}>
-          {label}
-        </Text>
-        <Text size="lg" weight="bold" color={colors.gray900} numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
 
 interface InventoryHeaderProps {
   summary: CatalogSummary | undefined;
@@ -54,12 +31,12 @@ export function InventoryHeader({ summary, filters, searchText, onSearchText, on
       </View>
 
       <View style={styles.grid}>
-        <StatCard icon={CheckCircle} label="In Stock" value={summary?.stockedCount || 0} color="#1ABA7F" active={filters.stock === 'stocked'} onPress={() => onStockFilter('stocked')} />
-        <StatCard icon={AlertCircle} label="Low Stock" value={summary?.lowStockCount || 0} color="#F59E0B" active={filters.stock === 'low'} onPress={() => onStockFilter('low')} />
-        <StatCard icon={AlertTriangle} label="Out of Stock" value={summary?.outOfStockCount || 0} color="#EF4444" active={filters.stock === 'out'} onPress={() => onStockFilter('out')} />
-        <StatCard icon={Package} label="Not Stocked" value={summary?.notStockedCount || 0} color="#6B7280" active={filters.stock === 'not_stocked'} onPress={() => onStockFilter('not_stocked')} />
+        <StatCard icon={CheckCircle} label="In Stock" value={summary?.stockedCount || 0} color="#1ABA7F" subtitle="Ready to sell" active={filters.stock === 'stocked'} onPress={() => onStockFilter('stocked')} />
+        <StatCard icon={AlertCircle} label="Low Stock" value={summary?.lowStockCount || 0} color="#F59E0B" subtitle={`Under ${LOW_STOCK_THRESHOLD} units`} active={filters.stock === 'low'} onPress={() => onStockFilter('low')} />
+        <StatCard icon={AlertTriangle} label="Out of Stock" value={summary?.outOfStockCount || 0} color="#EF4444" subtitle="Needs restocking" active={filters.stock === 'out'} onPress={() => onStockFilter('out')} />
+        <StatCard icon={Package} label="Not Added" value={summary?.notStockedCount || 0} color="#6B7280" subtitle="Available to add" active={filters.stock === 'not_stocked'} onPress={() => onStockFilter('not_stocked')} />
       </View>
-      <StatCard icon={DollarSign} label="Stock Value" value={formatNairaShort(summary?.totalValue)} color="#10B981" />
+      <StatCard icon={DollarSign} label="Stock Value" value={formatNairaShort(summary?.totalValue)} color="#10B981" subtitle="At current prices" style={styles.fullWidth} />
 
       {filters.stock !== 'stocked' ? (
         <Pressable onPress={() => onStockFilter('stocked')} accessibilityRole="button" hitSlop={8} style={styles.clear}>
@@ -122,8 +99,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   container: { gap: 12, paddingBottom: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { flexBasis: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: colors.white, borderRadius: radius.lg },
-  statIcon: { padding: 8, borderRadius: radius.lg },
+  fullWidth: { flexBasis: '100%' },
   clear: { alignSelf: 'flex-start' },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 2, borderColor: '#FDBA74', backgroundColor: colors.orange50 },
   alertButton: { paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: radius.lg, backgroundColor: colors.orange600 },

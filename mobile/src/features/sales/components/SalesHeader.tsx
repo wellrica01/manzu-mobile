@@ -1,35 +1,14 @@
-import { Banknote, CreditCard, DollarSign, Download, Filter, Receipt, TrendingUp, type LucideIcon } from 'lucide-react-native';
+import { DollarSign, Download, Filter, Receipt, TrendingUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Text } from '@/components/ui';
+import { Button, StatCard, Text } from '@/components/ui';
 import { formatNairaShort } from '@/lib/format';
-import { colors, radius, shadows } from '@/theme';
+import { colors, radius } from '@/theme';
 
-import type { SalesStats } from '../types';
+import { PAYMENT_METHODS } from '../paymentMethods';
+import type { SalePaymentMethod, SalesStats } from '../types';
 import type { QuickDate } from '../utils';
-
-function StatCard({ icon: Icon, label, value, color, subtitle }: { icon: LucideIcon; label: string; value: string | number; color: string; subtitle?: string }) {
-  return (
-    <View style={[styles.stat, shadows.sm]}>
-      <View style={[styles.statIcon, { backgroundColor: `${color}20` }]}>
-        <Icon size={16} color={color} />
-      </View>
-      <View style={styles.flex}>
-        <Text size="xs" weight="medium" color={colors.gray600}>
-          {label}
-        </Text>
-        <Text size="lg" weight="bold" color={colors.gray900} numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </Text>
-        {subtitle ? (
-          <Text size="xs" color={colors.gray500} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
+import { PaymentMethodTile } from './PaymentMethodTile';
 
 const QUICK: { type: QuickDate; label: string }[] = [
   { type: 'today', label: 'Today' },
@@ -57,8 +36,11 @@ const pct = (n: number, total: number) => `${total > 0 ? Math.round((n / total) 
 // sales-history/page.jsx header, stat cards and quick date filters.
 export function SalesHeader({ totalSales, stats, activeQuick, hasDateFilter, onQuickDate, onOpenFilters, activeFilterCount, onExport, exporting, exportDisabled, shownCount }: Props) {
   const revenue = stats?.totalRevenue ?? 0;
-  const cash = stats?.cashSales ?? 0;
-  const card = stats?.cardSales ?? 0;
+  const methodCounts: Record<SalePaymentMethod, number> = {
+    CASH: stats?.cashSales ?? 0,
+    CARD: stats?.cardSales ?? 0,
+    TRANSFER: stats?.transferSales ?? 0,
+  };
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
@@ -72,11 +54,20 @@ export function SalesHeader({ totalSales, stats, activeQuick, hasDateFilter, onQ
       </View>
 
       <View style={styles.grid}>
+        <StatCard icon={DollarSign} label="Total Revenue" value={formatNairaShort(revenue)} color={colors.primary} style={styles.fullWidth} />
         <StatCard icon={Receipt} label="Total Sales" value={totalSales} color={colors.brandBlue} subtitle="Transactions" />
-        <StatCard icon={DollarSign} label="Total Revenue" value={formatNairaShort(revenue)} color={colors.primary} />
-        <StatCard icon={TrendingUp} label="Avg Transaction" value={formatNairaShort(Math.round(totalSales > 0 ? revenue / totalSales : 0))} color={colors.brandPurple} />
-        <StatCard icon={Banknote} label="Cash Sales" value={cash} color={colors.success} subtitle={pct(cash, totalSales)} />
-        <StatCard icon={CreditCard} label="Card Sales" value={card} color={colors.info} subtitle={pct(card, totalSales)} />
+        <StatCard icon={TrendingUp} label="Avg Transaction" value={formatNairaShort(Math.round(totalSales > 0 ? revenue / totalSales : 0))} color={colors.brandPurple} subtitle="Per sale" />
+      </View>
+
+      <View style={styles.methods}>
+        <Text size="xs" weight="semibold" color={colors.gray600}>
+          Payment methods
+        </Text>
+        <View style={styles.methodRow}>
+          {PAYMENT_METHODS.map((meta) => (
+            <PaymentMethodTile key={meta.method} meta={meta} value={methodCounts[meta.method]} hint={pct(methodCounts[meta.method], totalSales)} />
+          ))}
+        </View>
       </View>
 
       <View style={styles.chips}>
@@ -130,8 +121,9 @@ const styles = StyleSheet.create({
   container: { gap: 12, paddingBottom: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { flexBasis: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gray200 },
-  statIcon: { padding: 8, borderRadius: radius.lg },
+  fullWidth: { flexBasis: '100%' },
+  methods: { gap: 6 },
+  methodRow: { flexDirection: 'row', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: radius.lg },
   listHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },

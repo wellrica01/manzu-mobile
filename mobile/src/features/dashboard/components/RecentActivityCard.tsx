@@ -3,14 +3,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { formatNairaShort, formatShortDateTime } from '@/lib/format';
-import { colors, radius, shadows } from '@/theme';
+import { colors, radius } from '@/theme';
 
 import type { RecentActivity } from '../types';
 import { DashCard } from './DashCard';
 
-// Status chip colours copied from the web dashboard (raw status text, no relabelling).
+/** The backend already caps at 10; this keeps the card bounded if that ever changes. Lower it to shorten the card. */
+const MAX_ENTRIES = 10;
+
+// Status chip colours copied from the web dashboard. Sale rows carry their payment method as the status.
 function statusColors(status: string): { bg: string; fg: string } {
-  if (status === 'CONFIRMED' || status === 'PAID' || status === 'CASH' || status === 'CARD') return { bg: colors.green100, fg: colors.green800 };
+  if (status === 'CONFIRMED' || status === 'PAID' || status === 'CASH' || status === 'CARD' || status === 'TRANSFER') return { bg: colors.green100, fg: colors.green800 };
   if (status === 'PROCESSING') return { bg: colors.blue100, fg: colors.blue800 };
   if (status === 'READY_FOR_PICKUP') return { bg: colors.purple100, fg: colors.purple800 };
   return { bg: colors.gray100, fg: colors.gray700 };
@@ -19,7 +22,7 @@ function statusColors(status: string): { bg: string; fg: string } {
 function Chip({ label, bg, fg, pill }: { label: string; bg: string; fg: string; pill?: boolean }) {
   return (
     <View style={[styles.chip, { backgroundColor: bg, borderRadius: pill ? radius.full : 4 }]}>
-      <Text size="xs" weight="semibold" color={fg}>
+      <Text size="xs" weight="semibold" color={fg} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -27,6 +30,7 @@ function Chip({ label, bg, fg, pill }: { label: string; bg: string; fg: string; 
 }
 
 export function RecentActivityCard({ activity }: { activity: RecentActivity[] }) {
+  const shown = activity.slice(0, MAX_ENTRIES);
   return (
     <DashCard gradient={[colors.white, colors.white]}>
       <View style={styles.header}>
@@ -36,12 +40,12 @@ export function RecentActivityCard({ activity }: { activity: RecentActivity[] })
         <View style={styles.count}>
           <Activity size={14} color={colors.gray500} />
           <Text size="xs" color={colors.gray500}>
-            Last {activity.length} transactions
+            Last {shown.length} transactions
           </Text>
         </View>
       </View>
 
-      {activity.length === 0 ? (
+      {shown.length === 0 ? (
         <View style={styles.empty}>
           <Activity size={40} color={colors.gray300} />
           <Text size="base" weight="medium" color={colors.gray400}>
@@ -49,35 +53,30 @@ export function RecentActivityCard({ activity }: { activity: RecentActivity[] })
           </Text>
         </View>
       ) : (
-        <View style={styles.list}>
-          {activity.map((item, index) => {
+        <View>
+          {shown.map((item, index) => {
             const typeColors = item.type === 'ORDER' ? { bg: colors.blue100, fg: colors.blue700 } : { bg: colors.purple100, fg: colors.purple700 };
             const status = statusColors(item.status);
             return (
-              <View key={`${item.type}-${item.id}-${index}`} style={[styles.item, shadows.sm]}>
-                <View style={styles.itemTop}>
-                  <View style={styles.inline}>
+              <View key={`${item.type}-${item.id}-${index}`} style={[styles.row, index > 0 && styles.divider]}>
+                <View style={styles.line}>
+                  <View style={styles.main}>
                     <Chip label={item.type} bg={typeColors.bg} fg={typeColors.fg} />
-                    <Text size="xs" color={colors.gray500} style={styles.mono}>
-                      #{item.id}
-                    </Text>
-                  </View>
-                  <Chip label={item.status} bg={status.bg} fg={status.fg} pill />
-                </View>
-                <View style={styles.itemBottom}>
-                  <View style={styles.flex}>
-                    <Text weight="medium" color={colors.gray700} numberOfLines={1}>
+                    <Text weight="medium" color={colors.gray800} numberOfLines={1} style={styles.name}>
                       {item.name || 'Walk-in'}
                     </Text>
-                    <Text size="xs" color={colors.gray500}>
-                      {formatShortDateTime(item.time)}
-                    </Text>
                   </View>
-                  {item.amount !== undefined ? (
-                    <Text size="base" weight="bold" color={colors.green600}>
+                  {item.amount !== undefined && item.amount !== null ? (
+                    <Text size="base" weight="bold" color={colors.green600} numberOfLines={1}>
                       {formatNairaShort(item.amount)}
                     </Text>
                   ) : null}
+                </View>
+                <View style={styles.line}>
+                  <Text size="xs" color={colors.gray500} numberOfLines={1} style={styles.meta}>
+                    #{item.id} · {formatShortDateTime(item.time)}
+                  </Text>
+                  <Chip label={item.status.replace(/_/g, ' ')} bg={status.bg} fg={status.fg} pill />
                 </View>
               </View>
             );
@@ -89,15 +88,15 @@ export function RecentActivityCard({ activity }: { activity: RecentActivity[] })
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0, paddingRight: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 32 },
-  list: { gap: 12 },
-  item: { borderWidth: 1, borderColor: colors.gray100, borderRadius: radius.lg, padding: 12, backgroundColor: colors.white },
-  itemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
-  itemBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Every row is two fixed lines in a fixed-height slot, so rows are the same height with or without an amount.
+  row: { minHeight: 60, justifyContent: 'center', gap: 4, paddingVertical: 8 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.gray200 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 22 },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flexShrink: 1 },
+  meta: { flex: 1, minWidth: 0 },
   chip: { paddingHorizontal: 8, paddingVertical: 2 },
-  mono: { fontVariant: ['tabular-nums'] },
 });

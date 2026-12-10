@@ -7,6 +7,7 @@ export * from './Input';
 export * from './OfflineBanner';
 export * from './PinInput';
 export * from './Screen';
+export * from './StatCard';
 export * from './StateViews';
 export * from './Text';
 export * from './RadioRow';

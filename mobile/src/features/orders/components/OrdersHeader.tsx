@@ -1,7 +1,7 @@
 import { Calendar, CheckSquare, Clock, DollarSign, Filter, Package, Search, ShoppingCart, TrendingUp, X, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { StatCard, Text } from '@/components/ui';
 import { formatNairaShort } from '@/lib/format';
 import { colors, fonts, radius, shadows } from '@/theme';
 
@@ -24,33 +24,6 @@ export function activeStatFor(status: OrderFilters['status']): StatKey | null {
   if (!status) return 'all';
   const match = (Object.keys(STAT_STATUS) as Exclude<StatKey, 'all'>[]).find((k) => STAT_STATUS[k] === status);
   return match ?? null;
-}
-
-function StatCard({ icon: Icon, label, value, color, subtitle, active, onPress }: { icon: LucideIcon; label: string; value: number; color: string; subtitle: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={[styles.stat, shadows.sm, active && { borderColor: color, borderWidth: 2 }]}
-    >
-      <View style={[styles.statIcon, { backgroundColor: active ? `${color}30` : `${color}20` }]}>
-        <Icon size={16} color={color} />
-      </View>
-      <View style={styles.flex}>
-        <Text size="xs" weight="medium" color={colors.gray600}>
-          {label}
-        </Text>
-        <Text size="lg" weight="bold" color={colors.gray900}>
-          {value}
-        </Text>
-        <Text size="xs" color={colors.gray500} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      </View>
-      {active ? <View style={[styles.activeDot, { backgroundColor: color }]} /> : null}
-    </Pressable>
-  );
 }
 
 function Chip({ label, icon: Icon, active, activeColors, onPress }: { label: string; icon?: LucideIcon; active?: boolean; activeColors?: { bg: string; fg: string; border?: string }; onPress: () => void }) {
@@ -101,28 +74,30 @@ export function OrdersHeader({ stats, filters, searchText, onSearchText, onChang
         <StatCard icon={CheckSquare} label="Completed" value={stats.completedOrders} color={colors.primary} subtitle="Orders fulfilled" active={activeStat === 'completed'} onPress={() => onStat('completed')} />
       </View>
 
-      <View style={[styles.revenue, { backgroundColor: colors.green50, borderColor: colors.green200 }]}>
-        <View style={[styles.revenueIcon, shadows.sm]}>
-          <DollarSign size={24} color={colors.green600} />
-        </View>
-        <View>
-          <Text size="xs" weight="medium" color={colors.gray600}>
-            Total Revenue
-          </Text>
-          <Text size="xl" weight="bold" color={colors.gray900}>
+      <View style={styles.revenueRow}>
+        <View style={[styles.revenue, { backgroundColor: colors.green50, borderColor: colors.green200 }]}>
+          <View style={styles.revenueTop}>
+            <View style={[styles.revenueIcon, shadows.sm]}>
+              <DollarSign size={18} color={colors.green600} />
+            </View>
+            <Text size="xs" weight="medium" color={colors.gray600} numberOfLines={1} style={styles.revenueLabel}>
+              Total Revenue
+            </Text>
+          </View>
+          <Text size="xl" weight="bold" color={colors.gray900} numberOfLines={1} adjustsFontSizeToFit>
             {formatNairaShort(stats.totalRevenue)}
           </Text>
         </View>
-      </View>
-      <View style={[styles.revenue, { backgroundColor: colors.purple50, borderColor: colors.purple200 }]}>
-        <View style={[styles.revenueIcon, shadows.sm]}>
-          <TrendingUp size={24} color={colors.purple600} />
-        </View>
-        <View>
-          <Text size="xs" weight="medium" color={colors.gray600}>
-            Avg Order Value
-          </Text>
-          <Text size="xl" weight="bold" color={colors.gray900}>
+        <View style={[styles.revenue, { backgroundColor: colors.purple50, borderColor: colors.purple200 }]}>
+          <View style={styles.revenueTop}>
+            <View style={[styles.revenueIcon, shadows.sm]}>
+              <TrendingUp size={18} color={colors.purple600} />
+            </View>
+            <Text size="xs" weight="medium" color={colors.gray600} numberOfLines={1} style={styles.revenueLabel}>
+              Avg Order Value
+            </Text>
+          </View>
+          <Text size="xl" weight="bold" color={colors.gray900} numberOfLines={1} adjustsFontSizeToFit>
             {formatNairaShort(Math.round(stats.avgOrderValue))}
           </Text>
         </View>
@@ -187,14 +162,13 @@ export function OrdersHeader({ stats, filters, searchText, onSearchText, onChang
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
   container: { gap: 12, paddingBottom: 4 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { flexBasis: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gray200 },
-  statIcon: { padding: 8, borderRadius: radius.lg },
-  activeDot: { width: 8, height: 8, borderRadius: 4 },
-  revenue: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: radius.lg, borderWidth: 2 },
-  revenueIcon: { padding: 8, borderRadius: radius.lg, backgroundColor: colors.white },
+  revenueRow: { flexDirection: 'row', gap: 8 },
+  revenue: { flex: 1, minWidth: 0, gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1.5 },
+  revenueTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  revenueIcon: { padding: 6, borderRadius: radius.lg, backgroundColor: colors.white },
+  revenueLabel: { flex: 1, minWidth: 0 },
   filtersCard: { backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gray200, padding: 16, gap: 12 },
   filtersTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

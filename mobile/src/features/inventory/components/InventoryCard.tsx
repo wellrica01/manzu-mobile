@@ -6,7 +6,7 @@ import { Text } from '@/components/ui';
 import { formatNairaShort } from '@/lib/format';
 import { colors, radius, shadows } from '@/theme';
 
-import { expiryDisplay, formatIngredientNames, stockBadge } from '../constants';
+import { expiryDisplay, formatIngredientNames, stockBadge, stockState } from '../constants';
 import type { CatalogMedication } from '../types';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -24,6 +24,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 // the web's mobile card passes item.stock instead, which always renders "Not Stocked".
 export const InventoryCard = memo(function InventoryCard({ item, onOpen }: { item: CatalogMedication; onOpen: (item: CatalogMedication) => void }) {
   const badge = stockBadge(item);
+  // Items never added have no stock, price, batch or expiry, so those fields are hidden rather than shown empty.
+  const showDetails = stockState(item) !== 'not_added';
   const expiry = expiryDisplay(item.expiryDate);
   return (
     <Pressable onPress={() => onOpen(item)} accessibilityRole="button" accessibilityLabel={`${item.brandName}, ${badge.label}`} style={({ pressed }) => [styles.card, shadows.sm, pressed && styles.pressed]}>
@@ -46,30 +48,32 @@ export const InventoryCard = memo(function InventoryCard({ item, onOpen }: { ite
         ) : null}
       </View>
 
-      <View style={styles.grid}>
-        <Field label="Stock:">
-          <Text weight="semibold" color={colors.gray900}>
-            {item.stock || 0} units
-          </Text>
-        </Field>
-        <Field label="Price:">
-          <Text weight="semibold" color={colors.gray900}>
-            {formatNairaShort(item.price)}
-          </Text>
-        </Field>
-        <Field label="Batch:">
-          <Text color={colors.gray900} numberOfLines={1}>
-            {item.batchNumber || 'N/A'}
-          </Text>
-        </Field>
-        <Field label="Expiry:">
-          <Text weight={expiry.bold ? 'medium' : 'regular'} color={expiry.color}>
-            {expiry.text}
-          </Text>
-        </Field>
-      </View>
+      {showDetails ? (
+        <View style={styles.grid}>
+          <Field label="Stock:">
+            <Text weight="semibold" color={colors.gray900}>
+              {item.stock || 0} units
+            </Text>
+          </Field>
+          <Field label="Price:">
+            <Text weight="semibold" color={colors.gray900}>
+              {formatNairaShort(item.price)}
+            </Text>
+          </Field>
+          <Field label="Batch:">
+            <Text color={colors.gray900} numberOfLines={1}>
+              {item.batchNumber || 'N/A'}
+            </Text>
+          </Field>
+          <Field label="Expiry:">
+            <Text weight={expiry.bold ? 'medium' : 'regular'} color={expiry.color}>
+              {expiry.text}
+            </Text>
+          </Field>
+        </View>
+      ) : null}
 
-      <View style={styles.statusRow}>
+      <View style={[styles.statusRow, showDetails && styles.statusDivider]}>
         <Text size="xs" weight="medium" color={colors.gray500}>
           Status:
         </Text>
@@ -100,7 +104,8 @@ const styles = StyleSheet.create({
   editIcon: { padding: 6, borderRadius: radius.full, backgroundColor: colors.primarySoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   field: { width: '50%', paddingRight: 8 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.gray100 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusDivider: { paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.gray100 },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.full },
   stockButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, borderRadius: radius.lg, backgroundColor: colors.blue600 },
 });

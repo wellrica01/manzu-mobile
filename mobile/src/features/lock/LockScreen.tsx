@@ -104,8 +104,10 @@ export function LockScreen() {
     <Modal visible={locked} animationType="none" statusBarTranslucent onRequestClose={() => undefined}>
       <SafeAreaProvider>
         <SafeAreaView style={styles.root}>
-          <View style={styles.body}>
+          <View style={styles.brand}>
             <BrandLogo />
+          </View>
+          <View style={styles.body}>
             <View style={styles.badge}>
               <Lock size={22} color={colors.brandBlue} />
             </View>
@@ -134,6 +136,7 @@ export function LockScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  brand: { alignItems: 'center', paddingTop: 24 },
   body: { flex: 1, justifyContent: 'center', gap: 16, paddingHorizontal: 24 },
   badge: { alignSelf: 'center', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.gray100 },
 });

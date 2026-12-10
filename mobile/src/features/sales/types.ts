@@ -3,7 +3,7 @@
 // P-09 added receiptNo, totalKobo and status; the client sends no price/name on a sale
 // (the server prices it from inventory and echoes back the receipt).
 
-export type SalePaymentMethod = 'CASH' | 'CARD';
+export type SalePaymentMethod = 'CASH' | 'CARD' | 'TRANSFER';
 
 /**
  * One element of `Sale.items` (JSON). The server now stores price/name snapshots in
@@ -26,7 +26,7 @@ export interface Sale {
   /** Prisma Json: not validated by the backend, so read it defensively (see saleItems()). */
   items: SaleItem[] | null;
   total: number;
-  /** Plain String column; the web only ever sends CASH or CARD. */
+  /** Plain String column (no server-side allow-list). The app sends CASH, CARD or TRANSFER; older rows are CASH or CARD only. */
   paymentMethod: string;
   createdAt: string;
   /** P-09: gapless per pharmacy, server-issued. Absent on pre-P-09 rows. */
@@ -58,6 +58,8 @@ export interface SalesStats {
   totalRevenue: number;
   cashSales: number;
   cardSales: number;
+  /** Absent on backends that predate the Transfer method; read as 0. */
+  transferSales?: number;
 }
 
 export interface SalesResponse {

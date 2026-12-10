@@ -14,7 +14,7 @@ export const STOCK_FILTER_STATUS: Record<StockFilter, CatalogStatus> = {
 /** The web select: placeholder "In Stock" (= stocked) plus these options. */
 export const STOCK_FILTER_OPTIONS: { value: StockFilter; label: string }[] = [
   { value: 'stocked', label: 'In Stock' },
-  { value: 'not_stocked', label: 'Not Stocked' },
+  { value: 'not_stocked', label: 'Not Added' },
   { value: 'low', label: 'Low Stock' },
   { value: 'out', label: 'Out of Stock' },
   { value: 'expiring', label: 'Expiring Soon (30 days)' },
@@ -29,12 +29,60 @@ export const PRESCRIPTION_FILTER_OPTIONS: { value: PrescriptionFilter; label: st
 /** Backend thresholds: low = 0 < stock < 10, out = 0. */
 export const LOW_STOCK_THRESHOLD = 10;
 
-/** inventory/page.jsx getStockBadge(item). */
-export function stockBadge(item: Pick<CatalogMedication, 'isStocked' | 'stock'>): { label: string; bg: string; fg: string } {
-  if (!item.isStocked) return { label: 'Not Stocked', bg: colors.gray100, fg: colors.gray600 };
-  if (item.stock === 0) return { label: 'Out of Stock', bg: colors.red100, fg: colors.red800 };
-  if ((item.stock ?? 0) < LOW_STOCK_THRESHOLD) return { label: 'Low Stock', bg: colors.yellow100, fg: colors.yellow800 };
-  return { label: 'In Stock', bg: colors.green100, fg: colors.green800 };
+/**
+ * Where an item stands for this pharmacy.
+ *
+ * The catalog endpoint cannot say "out of stock" directly: `isStocked` means stock > 0 and `stock` is
+ * `stock || null`, so a zero-stock row and a never-added item look the same on both. What does differ is
+ * `pharmacyId`, which is set only when an inventory row exists. So:
+ *   no row                  -> not_added
+ *   row with stock 0        -> out
+ *   row with 0 < stock < 10 -> low
+ *   otherwise               -> in_stock
+ */
+export type StockState = 'in_stock' | 'low' | 'out' | 'not_added';
+
+export function stockState(item: Pick<CatalogMedication, 'isStocked' | 'stock' | 'pharmacyId'>): StockState {
+  if (!item.isStocked) return item.pharmacyId != null ? 'out' : 'not_added';
+  if ((item.stock ?? 0) < LOW_STOCK_THRESHOLD) return 'low';
+  return 'in_stock';
+}
+
+/** inventory/page.jsx getStockBadge(item), with out of stock told apart from not added. */
+export function stockBadge(item: Pick<CatalogMedication, 'isStocked' | 'stock' | 'pharmacyId'>): { label: string; bg: string; fg: string } {
+  switch (stockState(item)) {
+    case 'not_added':
+      return { label: 'Not Added', bg: colors.gray100, fg: colors.gray600 };
+    case 'out':
+      return { label: 'Out of Stock', bg: colors.red100, fg: colors.red800 };
+    case 'low':
+      return { label: 'Low Stock', bg: colors.yellow100, fg: colors.yellow800 };
+    default:
+      return { label: 'In Stock', bg: colors.green100, fg: colors.green800 };
+  }
+}
+
+/**
+ * Plain-language regulatory class. The catalog `regulatoryClass` is null for much of the data, which the
+ * screens used to show as "N/A"; `prescriptionRequired` is always present, so fall back to it.
+ */
+export function regulatoryLabel(item: Pick<CatalogMedication, 'regulatoryClass' | 'prescriptionRequired'>): string {
+  switch (item.regulatoryClass) {
+    case 'OTC':
+      return 'OTC';
+    case 'PRESCRIPTION_ONLY':
+      return 'Prescription';
+    case 'SCHEDULE_I':
+    case 'SCHEDULE_II':
+    case 'SCHEDULE_III':
+    case 'SCHEDULE_IV':
+    case 'SCHEDULE_V':
+      return `Prescription · ${item.regulatoryClass.replace('SCHEDULE_', 'Schedule ')}`;
+    case 'RESTRICTED':
+      return 'Prescription · Restricted';
+    default:
+      return item.prescriptionRequired ? 'Prescription' : 'OTC';
+  }
 }
 
 /**

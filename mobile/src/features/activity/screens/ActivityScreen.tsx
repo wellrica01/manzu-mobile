@@ -25,7 +25,7 @@ const CATEGORY_OPTIONS = [
 type CategoryFilter = (typeof CATEGORY_OPTIONS)[number]['value'];
 
 const SEVERITY_OPTIONS = [
-  { value: 'all', label: 'Any severity' },
+  { value: 'all', label: 'Any' },
   { value: 'info', label: 'Info' },
   { value: 'warning', label: 'Warning' },
   { value: 'critical', label: 'Critical' },
@@ -93,12 +93,17 @@ export function ActivityScreen() {
           options={CATEGORY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           value={category}
           onChange={(v) => setCategory(v as CategoryFilter)}
+          scrollable
+          scrollPadding={16}
         />
-        <ChipGroup
-          options={SEVERITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-          value={severity}
-          onChange={(v) => setSeverity(v as SeverityFilter)}
-        />
+        <View style={styles.severity}>
+          <ChipGroup
+            options={SEVERITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            value={severity}
+            onChange={(v) => setSeverity(v as SeverityFilter)}
+            segmented
+          />
+        </View>
       </View>
 
       {feed.isPending ? (
@@ -184,8 +189,10 @@ function categoryVariant(category: string): 'default' | 'secondary' | 'destructi
 const styles = StyleSheet.create({
   screen: { padding: 0, gap: 0 },
   flex: { flex: 1, minWidth: 0 },
-  header: { gap: 4 },
-  filters: { gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  // flex + minWidth let the title block shrink and wrap, so the Security button stays on screen.
+  header: { flex: 1, minWidth: 0, gap: 4 },
+  filters: { gap: 12, paddingBottom: 12 },
+  severity: { paddingHorizontal: 16 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12 },
   pressed: { backgroundColor: colors.primarySoft },

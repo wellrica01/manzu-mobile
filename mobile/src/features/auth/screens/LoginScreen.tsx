@@ -104,7 +104,7 @@ export function LoginScreen() {
                 control={control}
                 name="pin"
                 render={({ field: { value, onChange } }) => (
-                  <PinInput label="6-Digit PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.pin?.message} />
+                  <PinInput fill label="6-Digit PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.pin?.message} />
                 )}
               />
               {deviceKeyAvailable ? (
@@ -135,8 +135,14 @@ export function LoginScreen() {
                   {"You're offline. Connect to the internet to sign in."}
                 </Text>
               ) : null}
-              <Button title="Don't have an account? Register" variant="ghost" fullWidth onPress={() => router.push('/register')} />
-              <Button title="Have an invite code? Join your pharmacy" variant="ghost" fullWidth onPress={() => router.push('/accept-invite')} />
+              <View style={styles.divider} />
+              <Text size="xs" color={colors.gray500} align="center" style={styles.newHere}>
+                New to Manzu?
+              </Text>
+              <View style={styles.links}>
+                <Button title="Register" variant="outline" style={styles.link} onPress={() => router.push('/register')} />
+                <Button title="Join with invite" variant="outline" style={styles.link} onPress={() => router.push('/accept-invite')} />
+              </View>
             </CardContent>
           </Card>
           )}
@@ -152,7 +158,11 @@ const styles = StyleSheet.create({
   logoRow: { alignItems: 'center', marginBottom: 24 },
   logo: { width: 32, height: 36 },
   title: { marginBottom: 24 },
-  form: { gap: 24 },
+  form: { gap: 20 },
+  divider: { height: 1, backgroundColor: colors.gray200 },
+  newHere: { marginTop: -8 },
+  links: { flexDirection: 'row', gap: 8, marginTop: -8 },
+  link: { flex: 1 },
   deviceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   deviceText: { flex: 1, gap: 2 },
 });

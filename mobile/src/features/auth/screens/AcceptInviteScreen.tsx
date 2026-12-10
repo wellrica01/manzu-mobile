@@ -104,14 +104,14 @@ export function AcceptInviteScreen() {
                 control={control}
                 name="pin"
                 render={({ field: { value, onChange } }) => (
-                  <PinInput label="Choose a 6-digit PIN" value={value} onChange={onChange} error={formState.errors.pin?.message} />
+                  <PinInput fill label="Choose a 6-digit PIN" value={value} onChange={onChange} error={formState.errors.pin?.message} />
                 )}
               />
               <Controller
                 control={control}
                 name="confirmPin"
                 render={({ field: { value, onChange } }) => (
-                  <PinInput label="Confirm PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.confirmPin?.message} />
+                  <PinInput fill label="Confirm PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.confirmPin?.message} />
                 )}
               />
               <Button
@@ -142,5 +142,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 448, alignSelf: 'center', paddingVertical: 32 },
   title: { marginBottom: 24 },
-  form: { gap: 24 },
+  form: { gap: 20 },
 });

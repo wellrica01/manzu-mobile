@@ -4,13 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { Button, DateField, Input, RadioRow, Sheet, Text } from '@/components/ui';
 import { colors } from '@/theme';
 
+import { PAYMENT_METHODS } from '../paymentMethods';
 import type { SalesFilters } from '../types';
 import { EMPTY_SALES_FILTERS } from '../utils';
 
 const PAYMENT_OPTIONS: { value: SalesFilters['paymentMethod']; label: string }[] = [
   { value: '', label: 'All Methods' },
-  { value: 'CASH', label: 'Cash' },
-  { value: 'CARD', label: 'Card' },
+  ...PAYMENT_METHODS.map((m) => ({ value: m.method, label: m.label })),
 ];
 
 interface Props {

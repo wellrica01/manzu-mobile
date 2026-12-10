@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { AlertTriangle, Banknote, Calendar, CreditCard, FileText, Package, Receipt, RotateCcw } from 'lucide-react-native';
+import { AlertTriangle, Calendar, CreditCard, FileText, Package, Receipt, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { useCan, useSession } from '@/features/auth/store';
 import { formatNairaShort } from '@/lib/format';
 import { colors, gradients, radius } from '@/theme';
 
+import { paymentMethodMeta } from '../paymentMethods';
 import type { Sale } from '../types';
 import { itemCount, receiptText, saleItems } from '../utils';
 import { VoidSaleSheet } from './VoidSaleSheet';
@@ -22,7 +23,7 @@ export function SaleDetailSheet({ sale, onClose }: { sale: Sale | null; onClose:
   const [refundOpen, setRefundOpen] = useState(false);
   if (!sale) return null;
   const items = saleItems(sale);
-  const MethodIcon = sale.paymentMethod === 'CASH' ? Banknote : CreditCard;
+  const MethodIcon = paymentMethodMeta(sale.paymentMethod)?.icon ?? CreditCard;
   const isVoided = sale.status === 'VOIDED';
   const isRefunded = sale.status === 'REFUNDED';
 

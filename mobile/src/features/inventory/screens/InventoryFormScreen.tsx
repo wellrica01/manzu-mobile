@@ -12,7 +12,7 @@ import { useIsOnline } from '@/lib/network';
 import { colors, radius } from '@/theme';
 
 import { inventoryKeys } from '../api';
-import { ADJUST_REASON_CODES, daysUntil, isoDate } from '../constants';
+import { ADJUST_REASON_CODES, daysUntil, isoDate, regulatoryLabel } from '../constants';
 import { useAdjustStock, useApproveAdjustment, useDeleteInventoryItem, useReceiveStock, useUpsertInventoryItem } from '../hooks';
 import type { AdjustReasonCode, CatalogMedication } from '../types';
 
@@ -28,7 +28,8 @@ interface FormState {
   price: string;
 }
 
-const REASON_OPTIONS = ADJUST_REASON_CODES.map((r) => ({ value: r.value, label: r.label }));
+// Receiving stock has its own tab, so it is not offered as an adjustment reason.
+const REASON_OPTIONS = ADJUST_REASON_CODES.filter((r) => r.value !== 'RECEIVED').map((r) => ({ value: r.value, label: r.label }));
 
 /** InventoryForm.jsx validateField, split by mode. */
 function validateReceive(form: FormState): string | undefined {
@@ -248,7 +249,7 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
           <View style={styles.inline}>
             <Text size="xs" weight="bold" color={colors.gray600}>Regulatory Class:</Text>
             <View style={styles.classPill}>
-              <Text size="xs" color={colors.blue800}>{item.regulatoryClass || 'N/A'}</Text>
+              <Text size="xs" color={colors.blue800}>{regulatoryLabel(item)}</Text>
             </View>
           </View>
         </View>
@@ -310,7 +311,7 @@ function InventoryForm({ item }: { item: CatalogMedication }) {
           />
           <View style={styles.field}>
             <Text weight="medium" color={colors.gray900}>Reason</Text>
-            <ChipGroup options={REASON_OPTIONS} value={form.reasonCode} onChange={(v) => setField('reasonCode', v as AdjustReasonCode)} segmented />
+            <ChipGroup options={REASON_OPTIONS} value={form.reasonCode} onChange={(v) => setField('reasonCode', v as AdjustReasonCode)} />
           </View>
           <Input
             label="Note (optional)"

@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   content: { gap: 16, padding: 16 },
   header: { gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: { flexBasis: '48%', flexGrow: 1, gap: 4 },
+  card: { flexBasis: '48%', flexGrow: 1, gap: 4, padding: 16 },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   flex: { flex: 1, minWidth: 0 },
   bankRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.gray100 },

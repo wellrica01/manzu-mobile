@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Eye, Receipt } from 'lucide-react-native';
+import { CreditCard, Eye, Receipt } from 'lucide-react-native';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -6,13 +6,15 @@ import { Text } from '@/components/ui';
 import { formatNairaShort, formatShortDateTime } from '@/lib/format';
 import { colors, radius, shadows } from '@/theme';
 
+import { paymentMethodMeta } from '../paymentMethods';
 import type { Sale } from '../types';
 import { itemCount, saleItems } from '../utils';
 
 // sales-history/page.jsx renderMobileCard.
 export const SaleCard = memo(function SaleCard({ sale, onOpen }: { sale: Sale; onOpen: (sale: Sale) => void }) {
   const items = saleItems(sale);
-  const cash = sale.paymentMethod === 'CASH';
+  const method = paymentMethodMeta(sale.paymentMethod);
+  const MethodIcon = method?.icon ?? CreditCard;
   return (
     <Pressable
       onPress={() => onOpen(sale)}
@@ -56,7 +58,7 @@ export const SaleCard = memo(function SaleCard({ sale, onOpen }: { sale: Sale; o
 
       <View style={styles.footer}>
         <View style={styles.row}>
-          {cash ? <Banknote size={14} color={colors.green600} /> : <CreditCard size={14} color={colors.blue600} />}
+          <MethodIcon size={14} color={method?.color ?? colors.gray600} />
           <Text size="xs" weight="medium" color={colors.gray700}>
             {sale.paymentMethod}
           </Text>

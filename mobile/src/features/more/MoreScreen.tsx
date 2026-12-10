@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { BarChart2, ChevronRight, CreditCard, ScrollText, Lock, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
 import { useIsManager } from '@/features/auth/hooks';
@@ -38,6 +38,16 @@ export function MoreScreen() {
   const signOut = useSession((s) => s.signOut);
   const counterMode = useCounterStore((s) => s.enabled);
 
+  const confirmSignOut = () =>
+    Alert.alert(
+      counterMode ? 'Switch user?' : 'Log out?',
+      counterMode ? 'You will go back to the user list.' : 'You will need your PIN to sign in again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: counterMode ? 'Switch user' : 'Log out', style: 'destructive', onPress: () => void signOut() },
+      ],
+    );
+
   return (
     <Screen>
       <BrandLogo />
@@ -56,6 +66,10 @@ export function MoreScreen() {
             </Text>
           </View>
           {user?.role ? <Badge label={user.role} variant={manager ? 'default' : 'secondary'} /> : null}
+        </View>
+        <View style={styles.actions}>
+          <Button title="Lock app" variant="outline" icon={Lock} style={styles.flex} onPress={() => useLockStore.getState().lock()} />
+          <Button title={counterMode ? 'Switch user' : 'Logout'} variant="logout" icon={LogOut} style={styles.flex} onPress={confirmSignOut} />
         </View>
       </Card>
 
@@ -83,8 +97,6 @@ export function MoreScreen() {
 
       {manager ? <CounterModeCard /> : null}
 
-      <Button title="Lock app" variant="outline" icon={Lock} size="lg" fullWidth onPress={() => useLockStore.getState().lock()} />
-      <Button title={counterMode ? 'Switch user' : 'Logout'} variant="logout" icon={LogOut} size="lg" fullWidth onPress={() => void signOut()} />
       <Text size="xs" color={colors.gray400} align="center">
         © 2026 Manzu Pharmacy
       </Text>
@@ -94,6 +106,7 @@ export function MoreScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  actions: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   avatar: { width: 40, height: 40, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 52 },
