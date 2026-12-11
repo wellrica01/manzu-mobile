@@ -54,9 +54,9 @@ export function SecurityTab({ profile }: { profile: ProfileResponse }) {
           <CardTitle>Change PIN</CardTitle>
         </CardHeader>
         <CardContent>
-          <Controller control={control} name="currentPin" render={({ field: { value, onChange } }) => <PinInput label="Current PIN" value={value} onChange={onChange} error={formState.errors.currentPin?.message} />} />
-          <Controller control={control} name="newPin" render={({ field: { value, onChange } }) => <PinInput label="New PIN" value={value} onChange={onChange} error={formState.errors.newPin?.message} />} />
-          <Controller control={control} name="confirmPin" render={({ field: { value, onChange } }) => <PinInput label="Confirm New PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.confirmPin?.message} />} />
+          <Controller control={control} name="currentPin" render={({ field: { value, onChange } }) => <PinInput fill label="Current PIN" value={value} onChange={onChange} error={formState.errors.currentPin?.message} />} />
+          <Controller control={control} name="newPin" render={({ field: { value, onChange } }) => <PinInput fill label="New PIN" value={value} onChange={onChange} error={formState.errors.newPin?.message} />} />
+          <Controller control={control} name="confirmPin" render={({ field: { value, onChange } }) => <PinInput fill label="Confirm New PIN" value={value} onChange={onChange} onSubmit={onSubmit} error={formState.errors.confirmPin?.message} />} />
           <Button title="Change PIN" loadingTitle="Changing..." variant="gradient" fullWidth loading={changePin.isPending} disabled={!online} onPress={onSubmit} />
         </CardContent>
       </Card>

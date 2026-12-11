@@ -55,7 +55,8 @@ export interface RecordSaleResponse {
 }
 
 export interface SalesStats {
-  totalRevenue: number;
+  /** Only sent to actors with sales.view.all; staff who see only their own sales get no revenue figures. */
+  totalRevenue?: number;
   cashSales: number;
   cardSales: number;
   /** Absent on backends that predate the Transfer method; read as 0. */

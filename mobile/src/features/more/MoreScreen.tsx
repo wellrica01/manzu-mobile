@@ -1,9 +1,10 @@
 import { useRouter, type Href } from 'expo-router';
 import { BarChart2, ChevronRight, CreditCard, ScrollText, Lock, LogOut, Package, Smartphone, ShieldCheck, User, Users, type LucideIcon } from 'lucide-react-native';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
 import { useIsManager } from '@/features/auth/hooks';
+import { confirmSignOut } from '@/features/auth/confirmSignOut';
 import { useSession } from '@/features/auth/store';
 import { CounterModeCard } from '@/features/counter/CounterModeCard';
 import { useCounterStore } from '@/features/counter/counterStore';
@@ -38,15 +39,7 @@ export function MoreScreen() {
   const signOut = useSession((s) => s.signOut);
   const counterMode = useCounterStore((s) => s.enabled);
 
-  const confirmSignOut = () =>
-    Alert.alert(
-      counterMode ? 'Switch user?' : 'Log out?',
-      counterMode ? 'You will go back to the user list.' : 'You will need your PIN to sign in again.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: counterMode ? 'Switch user' : 'Log out', style: 'destructive', onPress: () => void signOut() },
-      ],
-    );
+  const onSignOut = () => confirmSignOut({ counterMode, onConfirm: () => void signOut() });
 
   return (
     <Screen>
@@ -69,7 +62,7 @@ export function MoreScreen() {
         </View>
         <View style={styles.actions}>
           <Button title="Lock app" variant="outline" icon={Lock} style={styles.flex} onPress={() => useLockStore.getState().lock()} />
-          <Button title={counterMode ? 'Switch user' : 'Logout'} variant="logout" icon={LogOut} style={styles.flex} onPress={confirmSignOut} />
+          <Button title={counterMode ? 'Switch user' : 'Logout'} variant="logout" icon={LogOut} style={styles.flex} onPress={onSignOut} />
         </View>
       </Card>
 

@@ -1,8 +1,9 @@
+import { PAYMENT_METHODS, paymentMethodMeta } from '../paymentMethods';
+
 // Plain-Node project: stub the RN-backed theme and the icon library.
 jest.mock('@/theme', () => ({ colors: new Proxy({}, { get: (_t, k) => String(k) }) }));
 jest.mock('lucide-react-native', () => ({ ArrowLeftRight: 'ArrowLeftRight', Banknote: 'Banknote', CreditCard: 'CreditCard' }));
 
-import { PAYMENT_METHODS, paymentMethodMeta } from '../paymentMethods';
 
 describe('paymentMethods', () => {
   it('offers Cash, Card and Transfer in that order', () => {

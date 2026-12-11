@@ -8,6 +8,7 @@ import { BrandLogo, Button, Text } from '@/components/ui';
 import { PinInput } from '@/components/ui/PinInput';
 import { useCounterStore } from '@/features/counter/counterStore';
 import { stepUp } from '@/features/auth/api';
+import { confirmSignOut } from '@/features/auth/confirmSignOut';
 import { useSession } from '@/features/auth/store';
 import { colors } from '@/theme';
 
@@ -126,7 +127,7 @@ export function LockScreen() {
 
             <PinInput value={pin} onChange={setPin} error={error} onSubmit={() => void submitPin()} label="Enter your PIN" />
             <Button title="Unlock with PIN" fullWidth loading={busy} loadingTitle="Checking…" disabled={pin.length < 6} onPress={() => void submitPin()} />
-            <Button title={counterMode ? 'Switch user' : 'Sign out'} variant="ghost" onPress={() => void signOut()} />
+            <Button title={counterMode ? 'Switch user' : 'Sign out'} variant="ghost" onPress={() => confirmSignOut({ counterMode, onConfirm: () => void signOut() })} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

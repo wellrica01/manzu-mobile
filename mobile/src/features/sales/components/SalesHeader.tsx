@@ -2,6 +2,7 @@ import { DollarSign, Download, Filter, Receipt, TrendingUp } from 'lucide-react-
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, StatCard, Text } from '@/components/ui';
+import { useCan } from '@/features/auth/store';
 import { formatNairaShort } from '@/lib/format';
 import { colors, radius } from '@/theme';
 
@@ -35,6 +36,8 @@ const pct = (n: number, total: number) => `${total > 0 ? Math.round((n / total) 
 
 // sales-history/page.jsx header, stat cards and quick date filters.
 export function SalesHeader({ totalSales, stats, activeQuick, hasDateFilter, onQuickDate, onOpenFilters, activeFilterCount, onExport, exporting, exportDisabled, shownCount }: Props) {
+  // Staff see only their own sales and the backend sends them no revenue, so hide those cards instead of showing ₦0.
+  const canSeeRevenue = useCan('sales.view.all');
   const revenue = stats?.totalRevenue ?? 0;
   const methodCounts: Record<SalePaymentMethod, number> = {
     CASH: stats?.cashSales ?? 0,
@@ -54,9 +57,9 @@ export function SalesHeader({ totalSales, stats, activeQuick, hasDateFilter, onQ
       </View>
 
       <View style={styles.grid}>
-        <StatCard icon={DollarSign} label="Total Revenue" value={formatNairaShort(revenue)} color={colors.primary} style={styles.fullWidth} />
-        <StatCard icon={Receipt} label="Total Sales" value={totalSales} color={colors.brandBlue} subtitle="Transactions" />
-        <StatCard icon={TrendingUp} label="Avg Transaction" value={formatNairaShort(Math.round(totalSales > 0 ? revenue / totalSales : 0))} color={colors.brandPurple} subtitle="Per sale" />
+        {canSeeRevenue ? <StatCard icon={DollarSign} label="Total Revenue" value={formatNairaShort(revenue)} color={colors.primary} style={styles.fullWidth} /> : null}
+        <StatCard icon={Receipt} label="Total Sales" value={totalSales} color={colors.brandBlue} subtitle="Transactions" style={canSeeRevenue ? undefined : styles.fullWidth} />
+        {canSeeRevenue ? <StatCard icon={TrendingUp} label="Avg Transaction" value={formatNairaShort(Math.round(totalSales > 0 ? revenue / totalSales : 0))} color={colors.brandPurple} subtitle="Per sale" /> : null}
       </View>
 
       <View style={styles.methods}>

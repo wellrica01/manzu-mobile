@@ -65,12 +65,11 @@ export function ActivityScreen() {
   const items = useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
 
   return (
-    <Screen edges={[]} contentStyle={styles.screen}>
+    // scroll={false}: the SectionList below is the only scroller, so it can virtualize and owns pull-to-refresh.
+    <Screen scroll={false} edges={[]} contentStyle={styles.screen}>
       <View style={styles.headerRow}>
         <View style={styles.header}>
-          <Text size="2xl" weight="bold" color={colors.gray900}>
-            Activity
-          </Text>
+          {/* No heading: the native header already says "Activity". */}
           <Text color={colors.gray600}>{canViewAll ? 'Everything that happened in your pharmacy' : 'Your activity'}</Text>
         </View>
         {canViewAll ? (
@@ -114,6 +113,7 @@ export function ActivityScreen() {
         <EmptyState icon={ShieldCheck} title="No activity yet" description="Events will appear here as they happen." />
       ) : (
         <SectionList
+          style={styles.flex}
           sections={[{ title: '', data: items }]}
           keyExtractor={(item) => item.id}
           renderSectionHeader={() => null}

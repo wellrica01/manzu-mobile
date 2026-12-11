@@ -1,7 +1,8 @@
+import { regulatoryLabel, stockBadge, stockState } from '../constants';
+
 // The logic project runs in plain Node, where the RN-backed theme cannot load.
 jest.mock('@/theme', () => ({ colors: new Proxy({}, { get: (_t, k) => String(k) }) }));
 
-import { regulatoryLabel, stockBadge, stockState } from '../constants';
 
 const row = { isStocked: false, stock: null as number | null, pharmacyId: null as number | null };
 

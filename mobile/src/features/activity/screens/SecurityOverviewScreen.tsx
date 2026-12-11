@@ -40,17 +40,13 @@ export function SecurityOverviewScreen() {
   if (!data) return null;
 
   return (
-    <Screen edges={[]} contentStyle={styles.screen}>
+    <Screen scroll={false} edges={[]} contentStyle={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => void overview.refetch()} />}
       >
-        <View style={styles.header}>
-          <Text size="2xl" weight="bold" color={colors.gray900}>
-            Security
-          </Text>
-          <Text color={colors.gray600}>What's exposed right now</Text>
-        </View>
+        {/* No heading: the native header already says "Security". */}
+        <Text color={colors.gray600}>{'What\u2019s exposed right now'}</Text>
 
         <View style={styles.grid}>
           <StatCard
@@ -162,7 +158,6 @@ function PendingBankRow({ change }: { change: PendingBankChange }) {
 const styles = StyleSheet.create({
   screen: { padding: 0, gap: 0 },
   content: { gap: 16, padding: 16 },
-  header: { gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: { flexBasis: '48%', flexGrow: 1, gap: 4, padding: 16 },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
