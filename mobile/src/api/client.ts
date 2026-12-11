@@ -129,6 +129,8 @@ async function doFetch<T>(path: string, options: RequestOptions): Promise<Intern
   } catch (err) {
     if (timedOut) return { ok: false, error: new ApiError('The request timed out. Check your connection and try again.', 0, 'TIMEOUT'), status: 0 };
     if (signal?.aborted) throw err;
+    // The caller only sees "can't reach the server"; keep the real reason visible while developing.
+    if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn(`[api] ${method} ${path} failed before a response:`, err);
     return { ok: false, error: new ApiError("Can't reach the server. Check your connection and try again.", 0, 'NETWORK_ERROR'), status: 0 };
   } finally {
     clearTimeout(timer);

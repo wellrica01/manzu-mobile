@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import { Button, Card, CardContent, CardHeader, Text } from '@/components/ui';
@@ -7,8 +7,10 @@ import { useMyDevices } from '@/features/devices/hooks';
 import { colors } from '@/theme';
 
 import { deviceFailureMessage } from './deviceAuth';
-import { hasKey, isDeviceKeySupported } from './deviceKey';
+import { hasKey } from './deviceKey';
+import { enrollCardCopy } from './enrollCardCopy';
 import { useRegisterDeviceKey } from './hooks';
+import { useDeviceKeySupport } from './useDeviceKeySupport';
 import { useSession } from './store';
 
 /**
@@ -23,18 +25,20 @@ export function EnrollDeviceKeyCard() {
   const email = useSession((s) => s.user?.email ?? '');
   const enroll = useRegisterDeviceKey();
   const [hasLocalKey, setHasLocalKey] = useState(() => (email ? hasKey(email) : false));
-  const supported = isDeviceKeySupported();
+  const support = useDeviceKeySupport();
   // The server is the source of truth for this phone's state; the key store only says a key exists.
   const devices = useMyDevices();
   const current = devices.data?.devices.find((d) => d.current);
   const denied = Boolean(current?.revokedAt);
   const keyReady = hasLocalKey && !denied && current?.hasKey !== false;
 
+  const copy = enrollCardCopy({ support, denied, keyReady });
+
   const onPress = () => {
     enroll.mutate(undefined, {
       onSuccess: () => {
         setHasLocalKey(true);
-        Toast.show({ type: 'success', text1: 'This device is set up' });
+        Toast.show({ type: 'success', text1: 'This phone is set up' });
       },
       onError: (err) => Toast.show({ type: 'error', text1: deviceFailureMessage(err, 'stepup') }),
     });
@@ -44,31 +48,25 @@ export function EnrollDeviceKeyCard() {
     <Card elevated>
       <CardHeader tinted>
         <Text size="lg" weight="bold" color={colors.brandBlue}>
-          Device sign-in
+          {copy.title}
         </Text>
       </CardHeader>
       <CardContent style={styles.content}>
-        <Text size="sm" color={colors.gray500}>
-          {supported
-            ? 'Link this phone to your account. Sign-in then needs your PIN and this phone, and sensitive actions like bank changes and manager transfers need it too.'
-            : 'Set a screen lock or fingerprint on this phone to use device sign-in.'}
+        <Text size="sm" color={colors.gray700}>
+          {copy.intro}
         </Text>
-        {denied ? (
-          <Text size="sm" weight="bold" color={colors.red600}>
-            A manager denied this phone. Ask them to approve it, then set it up again.
-          </Text>
-        ) : keyReady ? (
-          <Text size="sm" weight="bold" color={colors.brandBlue}>
-            This phone has a device key.
+        {copy.detail ? (
+          <Text size="sm" color={colors.gray500}>
+            {copy.detail}
           </Text>
         ) : null}
-        <Button
-          title={keyReady ? 'Set up again' : 'Set up this device'}
-          variant="gradient"
-          loading={enroll.isPending}
-          disabled={!supported || !email || enroll.isPending || denied}
-          onPress={onPress}
-        />
+        {copy.status ? (
+          <Text size="sm" weight="bold" color={copy.status.tone === 'good' ? colors.brandBlue : colors.red600}>
+            {copy.status.text}
+          </Text>
+        ) : null}
+        {copy.showSettings ? <Button title="Open phone settings" variant="outline" onPress={() => void Linking.openSettings()} /> : null}
+        <Button title={copy.buttonTitle} variant="gradient" loading={enroll.isPending} disabled={copy.buttonDisabled || !email || enroll.isPending} onPress={onPress} />
       </CardContent>
     </Card>
   );

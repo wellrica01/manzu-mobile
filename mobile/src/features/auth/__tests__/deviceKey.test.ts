@@ -1,8 +1,8 @@
-﻿import { createPublicKey, createSign, createVerify, generateKeyPairSync } from 'crypto';
+import { createPublicKey, createSign, createVerify, generateKeyPairSync } from 'crypto';
 
 import DeviceCrypto from 'expo-device-crypto';
 
-import { aliasFor, DeviceKeyError, deleteKey, generateAndStore, getPublicKeyPem, hasKey, isDeviceKeySupported, sign, spkiBase64ToPem } from '../deviceKey';
+import { aliasFor, classifySignFailure, DeviceKeyError, deleteKey, generateAndStore, getDeviceKeySupport, getPublicKeyPem, hasKey, isDeviceKeySupported, sign, spkiBase64ToPem } from '../deviceKey';
 
 jest.mock('expo-device-crypto', () => ({
   __esModule: true,
@@ -151,5 +151,42 @@ describe('hasKey / getPublicKeyPem / deleteKey', () => {
     mock.removeKeyPair.mockReturnValue(true);
     expect(deleteKey('a@x.ng')).toBe(true);
     expect(mock.removeKeyPair).toHaveBeenCalledWith('manzu.deviceKey.a@x.ng');
+  });
+});
+
+describe('getDeviceKeySupport', () => {
+  it.each([
+    ['AVAILABLE', 'available'],
+    ['UNAVAILABLE', 'no_lock'],
+    ['NO_HARDWARE', 'no_hardware'],
+  ])('%s -> %s', (native, expected) => {
+    mock.isAuthCheckAvailable.mockReturnValue(native);
+    expect(getDeviceKeySupport()).toBe(expected);
+    expect(isDeviceKeySupported()).toBe(expected === 'available');
+  });
+
+  it('a throwing native module is treated as unsupported hardware', () => {
+    mock.isAuthCheckAvailable.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(getDeviceKeySupport()).toBe('no_hardware');
+  });
+});
+
+describe('classifySignFailure', () => {
+  it.each([
+    ['Key permanently invalidated', 'KEY_MISSING'],
+    ['Biometry is locked out.', 'LOCKED_OUT'],
+    ['Too many attempts. Try again later.', 'LOCKED_OUT'],
+    ['Canceled by user.', 'CANCELLED'],
+    ['Authentication canceled', 'CANCELLED'],
+    ['No active FragmentActivity found', 'SIGN_FAILED'],
+    ['Autenticazione annullata', 'SIGN_FAILED'],
+  ])('%s -> %s', (raw, code) => {
+    expect(classifySignFailure(new Error(raw)).code).toBe(code);
+  });
+
+  it('never leaves the raw native text in the message shown to people', () => {
+    expect(classifySignFailure(new Error('java.lang.IllegalStateException: x')).message).toMatch(/couldn.t confirm/i);
   });
 });

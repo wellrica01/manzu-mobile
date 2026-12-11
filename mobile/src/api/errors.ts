@@ -128,9 +128,9 @@ function defaultMessage(status: number, code?: ApiErrorCode, retryAfter?: string
     case 'OUTSIDE_OPERATING_HOURS':
       return 'This pharmacy is outside its operating hours.';
     case 'SIGNATURE_INVALID':
-      return 'This device\u2019s key is not recognised. Set up this device again.';
+      return 'We don\u2019t recognise this phone\u2019s secure sign-in. Set up this phone again.';
     case 'SIGNATURE_REQUIRED':
-      return 'This phone is set up for device sign-in. Turn on \u201CSign in with this device\u201D and try again.';
+      return 'This phone is set up for secure sign-in. Turn on \u201CSign in with this device\u201D and try again.';
     default:
       break;
   }

@@ -49,9 +49,7 @@ export function StaffScreen() {
     <Screen edges={['bottom']} refreshing={staff.isRefetching} onRefresh={() => void staff.refetch()} dataUpdatedAt={staff.dataUpdatedAt || undefined}>
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text size="2xl" weight="bold" color={colors.gray900}>
-            Staff
-          </Text>
+          {/* No heading: the native header already says "Staff". */}
           <Text color={colors.gray600}>Manage who can sign in to your pharmacy</Text>
         </View>
         <Button title="Add" icon={UserPlus} variant="gradient" disabled={!online} onPress={() => setSheet({ open: true, user: null })} accessibilityLabel="Invite staff member" />

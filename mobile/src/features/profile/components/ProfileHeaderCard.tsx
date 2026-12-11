@@ -12,8 +12,8 @@ import { colors, radius } from '@/theme';
 
 import { useUploadLogo } from '../hooks';
 import type { LogoUploadFile, ProfileResponse } from '../types';
+import { buildLogoFile } from '../utils';
 
-const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
 const STATUS_VARIANT = { VERIFIED: 'success', PENDING: 'warning', REJECTED: 'destructive', SUSPENDED: 'destructive', CLOSED: 'secondary' } as const;
 
@@ -26,20 +26,15 @@ export function ProfileHeaderCard({ profile, manager }: { profile: ProfileRespon
 
   // Web handleLogoChange: image files only, max 5MB.
   const pickLogo = async () => {
-    const result = await withLockSuspended(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 }));
+    const result = await withLockSuspended(() => ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 }));
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return;
-    if (asset.fileSize && asset.fileSize > MAX_LOGO_BYTES) {
-      Toast.show({ type: 'error', text1: 'Image size must be less than 5MB' });
+    const built = buildLogoFile(asset);
+    if (!built.ok) {
+      Toast.show({ type: 'error', text1: built.message });
       return;
     }
-    const type = asset.mimeType ?? 'image/jpeg';
-    if (!type.startsWith('image/')) {
-      Toast.show({ type: 'error', text1: 'Please select an image file' });
-      return;
-    }
-    const ext = type.split('/')[1] ?? 'jpg';
-    setPending({ uri: asset.uri, type, name: asset.fileName ?? `logo.${ext === 'jpeg' ? 'jpg' : ext}` });
+    setPending(built.file);
   };
 
   const uploadLogo = () => {

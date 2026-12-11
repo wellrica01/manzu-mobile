@@ -1,5 +1,6 @@
 import {
   DAYS_OF_WEEK,
+  buildLogoFile,
   buildProfilePayload,
   formatOperatingHours,
   formatTo12Hour,
@@ -199,5 +200,34 @@ describe('buildProfilePayload', () => {
     expect(out.user.name).toBe('New');
     expect(out.pharmacy.phone).toBe('08099999999');
     expect(out.user.email).toBe('y@x.com'); // not overridden
+  });
+});
+describe('buildLogoFile', () => {
+  const base = { uri: 'file:///cache/ImagePicker/abc.jpg' };
+
+  it('builds a clean JPEG part and ignores the picker file name', () => {
+    const r = buildLogoFile({ ...base, mimeType: 'image/jpeg', fileName: 'IMG_0001.HEIC' });
+    expect(r).toEqual({ ok: true, file: { uri: base.uri, type: 'image/jpeg', name: 'logo.jpg' } });
+  });
+
+  it('treats image/jpg as image/jpeg and keeps PNG as PNG', () => {
+    expect(buildLogoFile({ ...base, mimeType: 'image/jpg' })).toMatchObject({ ok: true, file: { type: 'image/jpeg', name: 'logo.jpg' } });
+    expect(buildLogoFile({ ...base, mimeType: 'image/png' })).toMatchObject({ ok: true, file: { type: 'image/png', name: 'logo.png' } });
+  });
+
+  it('infers the type from the file name or uri when the picker gives none', () => {
+    expect(buildLogoFile({ uri: 'file:///x/logo.png' })).toMatchObject({ ok: true, file: { type: 'image/png' } });
+    expect(buildLogoFile({ uri: 'file:///x/noext' })).toMatchObject({ ok: true, file: { type: 'image/jpeg' } });
+  });
+
+  it.each(['image/heic', 'image/webp', 'image/gif'])('rejects %s with a plain message (the server only takes JPG and PNG)', (mimeType) => {
+    expect(buildLogoFile({ ...base, mimeType })).toEqual({ ok: false, message: 'Please choose a JPG or PNG image.' });
+  });
+
+  it('rejects non-images and files over 5MB', () => {
+    expect(buildLogoFile({ ...base, mimeType: 'application/pdf' })).toEqual({ ok: false, message: 'Please select an image file' });
+    expect(buildLogoFile({ ...base, mimeType: 'image/jpeg', fileSize: 6 * 1024 * 1024 })).toEqual({ ok: false, message: 'Image size must be less than 5MB' });
+    expect(buildLogoFile({ ...base, mimeType: 'image/jpeg', fileSize: 5 * 1024 * 1024 })).toEqual({ ok: false, message: 'Image size must be less than 5MB' });
+    expect(buildLogoFile({ ...base, mimeType: 'image/jpeg', fileSize: 5 * 1024 * 1024 - 1 })).toMatchObject({ ok: true });
   });
 });

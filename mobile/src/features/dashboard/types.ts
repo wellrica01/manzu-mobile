@@ -8,8 +8,12 @@ export interface RecentActivity {
   type: RecentActivityType;
   /** Order.name (nullable) for orders; 'POS Sale' for sales. */
   name: string | null;
-  /** OrderStatus for orders; uppercased Sale.paymentMethod (CASH/CARD) or 'PAID' for sales. */
+  /** OrderStatus for orders. For sales this is the legacy value, the uppercased payment method (or 'PAID'); prefer `saleStatus`. */
   status: string;
+  /** Sales only: CASH / CARD / TRANSFER. Absent on backends that predate it. */
+  paymentMethod?: string | null;
+  /** Sales only: COMPLETED / VOIDED / REFUNDED. Absent on backends that predate it. */
+  saleStatus?: string;
   amount?: number | null;
   /** ISO DateTime. */
   time: string;

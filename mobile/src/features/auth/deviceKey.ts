@@ -41,12 +41,13 @@ export class DeviceKeyError extends Error {
   }
 }
 
+// Plain-language text: these reach the person as toasts and form errors.
 const MESSAGES: Record<DeviceKeyErrorCode, string> = {
-  NOT_AVAILABLE: 'Set a screen lock or fingerprint on this phone to use device sign-in.',
-  CANCELLED: 'Biometric prompt cancelled.',
-  LOCKED_OUT: 'Biometrics locked out. Use your phone passcode, or sign in with your PIN only.',
-  KEY_MISSING: "This device's key has been removed. Set up this device again.",
-  SIGN_FAILED: 'Could not sign with this device. Try again.',
+  NOT_AVAILABLE: 'This phone needs a screen lock first. Turn one on in your phone\u2019s Settings (a PIN, pattern, fingerprint or face), then try again.',
+  CANCELLED: 'Not confirmed. Try again when you\u2019re ready.',
+  LOCKED_OUT: 'Too many tries. Wait a few minutes, or unlock your phone with its screen lock, then try again.',
+  KEY_MISSING: 'This phone\u2019s secure sign-in was reset. This can happen after you change your phone\u2019s lock or add a fingerprint. Set up this phone again.',
+  SIGN_FAILED: 'We couldn\u2019t confirm it\u2019s you. Please try again.',
 };
 
 export function aliasFor(email: string): string {
@@ -66,24 +67,45 @@ export function spkiBase64ToPem(input: string): string {
 }
 
 /**
- * Error text from the native layer is not documented, so classification is a
- * best guess on the message. Confirm on a real device (slice 6) and tighten.
+ * Maps a native signing failure to one of our codes.
+ *
+ * Verified against the native source of expo-device-crypto 1.3.0: Android rejects with
+ * AUTH_FAILED and the system BiometricPrompt's error text (localised by the phone's language, and
+ * the error code is not passed on), and an invalidated key surfaces the Java message
+ * ("Key permanently invalidated"). iOS surfaces LocalAuthentication text ("Canceled by user",
+ * "Biometry is locked out"). Matching on text is therefore best effort: anything unrecognised
+ * becomes SIGN_FAILED, whose message is safe for any cause.
  */
-function classifySignFailure(err: unknown): DeviceKeyError {
+export function classifySignFailure(err: unknown): DeviceKeyError {
   const raw = err instanceof Error ? err.message : String(err ?? '');
-  if (/lock\s?out|too many|temporar/i.test(raw)) return new DeviceKeyError('LOCKED_OUT', MESSAGES.LOCKED_OUT);
-  if (/cancel|negative|dismiss|user_cancel|not authenticated/i.test(raw)) return new DeviceKeyError('CANCELLED', MESSAGES.CANCELLED);
-  if (/not found|no such|invalidated|key.*(removed|missing)/i.test(raw)) return new DeviceKeyError('KEY_MISSING', MESSAGES.KEY_MISSING);
+  if (/invalidated|key.*(removed|missing)|not found|no such/i.test(raw)) return new DeviceKeyError('KEY_MISSING', MESSAGES.KEY_MISSING);
+  if (/lock(ed)?\s?out|too many|try again later|temporar/i.test(raw)) return new DeviceKeyError('LOCKED_OUT', MESSAGES.LOCKED_OUT);
+  if (/cancel|negative|dismiss|user_cancel|not authenticated|press(ed)? back/i.test(raw)) return new DeviceKeyError('CANCELLED', MESSAGES.CANCELLED);
   return new DeviceKeyError('SIGN_FAILED', MESSAGES.SIGN_FAILED);
+}
+
+/** Why the key can or cannot be used on this phone. */
+export type DeviceKeySupport = 'available' | 'no_lock' | 'no_hardware';
+
+/**
+ * The OS check behind this is "a biometric OR a screen lock is set" (Android BIOMETRIC_STRONG |
+ * DEVICE_CREDENTIAL; iOS device-owner authentication). So a phone with only a PIN or pattern passes,
+ * and `no_lock` really means "nothing is set up". `no_hardware` is rare and not reported on iOS.
+ */
+export function getDeviceKeySupport(): DeviceKeySupport {
+  try {
+    const result = DeviceCrypto.isAuthCheckAvailable();
+    if (result === AuthCheckResult.AVAILABLE) return 'available';
+    if (result === AuthCheckResult.NO_HARDWARE) return 'no_hardware';
+    return 'no_lock';
+  } catch {
+    return 'no_hardware';
+  }
 }
 
 /** True when the phone has a screen lock or biometric that can protect the key. */
 export function isDeviceKeySupported(): boolean {
-  try {
-    return DeviceCrypto.isAuthCheckAvailable() === AuthCheckResult.AVAILABLE;
-  } catch {
-    return false;
-  }
+  return getDeviceKeySupport() === 'available';
 }
 
 /** Public key (PEM SPKI) for this user on this phone, or null when none exists. */
@@ -138,8 +160,8 @@ export async function sign(email: string, nonce: string, prompt?: { title?: stri
     signature = await DeviceCrypto.sign(aliasFor(email), nonce, {
       algorithmType: ALGORITHM,
       authMethod: AUTH_METHOD,
-      promptTitle: prompt?.title ?? 'Confirm it is you',
-      promptSubtitle: prompt?.subtitle ?? 'Use your fingerprint or phone passcode',
+      promptTitle: prompt?.title ?? 'Confirm it\u2019s you',
+      promptSubtitle: prompt?.subtitle ?? 'Use your fingerprint, face or phone screen lock',
     });
   } catch (err) {
     throw classifySignFailure(err);

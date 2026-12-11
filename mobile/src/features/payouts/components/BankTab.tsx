@@ -171,7 +171,7 @@ function BankForm({ hasSetup, onDone }: { hasSetup: boolean; onDone: () => void 
             return;
           }
           if (apiErr.code === 'APPROVAL_REQUIRED') {
-            setError('Changing the bank account needs this phone set up as a trusted device. Open Your devices, tap Set up this device, then try again.');
+            setError('Changing the bank account needs a phone that\u2019s set up. Open Your devices, tap \u201CSet up this phone\u201D, then try again.');
             return;
           }
           setError(errorMessage(err));

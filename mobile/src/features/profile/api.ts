@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
+import { File } from 'expo-file-system';
 
 import { apiRequest } from '@/api/client';
+import { ApiError } from '@/api/errors';
 
 import type { ChangePinRequest, LogoUploadFile, LogoUploadResponse, OperatingHourDraft, OperatingHoursResponse, ProfileResponse, UpdateProfileRequest } from './types';
 
@@ -31,11 +33,24 @@ export function saveOperatingHours(hours: OperatingHourDraft[]): Promise<{ messa
   return apiRequest('/api/pharmacy/operating-hours', { method: 'POST', body: { hours } });
 }
 
-export function uploadLogo(file: LogoUploadFile): Promise<LogoUploadResponse> {
+export async function uploadLogo(file: LogoUploadFile): Promise<LogoUploadResponse> {
   const form = new FormData();
-  // React Native FormData accepts { uri, name, type } file parts.
-  form.append('logo', file as unknown as Blob);
-  return apiRequest<LogoUploadResponse>('/api/pharmacy/profile/logo', { method: 'POST', formData: form, timeoutMs: 60_000 });
+  // Expo SDK 58 replaces the global fetch with expo/fetch, which cannot send React Native's
+  // { uri, name, type } file objects: it throws "Unsupported FormDataPart" before any request is made, and
+  // our client reports that as "can't reach the server". A File (it has bytes(), name and type) is what
+  // expo/fetch understands. Its name and type come from the picked file, which buildLogoFile has already
+  // limited to JPG/PNG.
+  form.append('logo', new File(file.uri) as unknown as Blob);
+  try {
+    return await apiRequest<LogoUploadResponse>('/api/pharmacy/profile/logo', { method: 'POST', formData: form, timeoutMs: 60_000 });
+  } catch (err) {
+    // A photo is much bigger than any other request, so a dropped connection is most often a weak signal
+    // or a size limit on the way to the server. Say that instead of the generic "can't reach the server".
+    if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+      throw new ApiError('The logo couldn\u2019t be uploaded. Check your connection and try again, or choose a smaller image.', 0, 'NETWORK_ERROR');
+    }
+    throw err;
+  }
 }
 
 /** Working PIN endpoint (routes/auth.js). Never /api/pharmacy/change-password (G1). */

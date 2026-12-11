@@ -114,7 +114,7 @@ export function LoginScreen() {
                       Sign in with this device
                     </Text>
                     <Text size="xs" color={colors.gray500}>
-                      Uses your fingerprint or phone passcode, together with your PIN.
+                      Asks for your fingerprint, face or phone screen lock, along with your PIN.
                     </Text>
                   </View>
                   <Switch value={useDevice} onValueChange={setUseDevice} accessibilityLabel="Sign in with this device" />

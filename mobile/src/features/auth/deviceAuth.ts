@@ -4,7 +4,7 @@ import { ApiError, errorMessage, toApiError } from '@/api/errors';
 import { listMyDevices } from '@/features/devices/api';
 
 import * as authApi from './api';
-import { DeviceKeyError, generateAndStore, hasKey, sign } from './deviceKey';
+import { DeviceKeyError, deleteKey, generateAndStore, hasKey, sign } from './deviceKey';
 import { performStepUp as performPinStepUp, requestStepUp } from './stepUpStore';
 import { useSession } from './store';
 import type { LoginRequest, LoginResponse } from './types';
@@ -39,14 +39,14 @@ export function deviceFailureMessage(err: unknown, context: DeviceFailureContext
   const apiErr = toApiError(err);
   if (apiErr.code === 'SIGNATURE_INVALID') {
     return context === 'login'
-      ? 'This device\u2019s key is not recognised. Turn off \u201CSign in with this device\u201D to use your PIN only, or set up this device again.'
-      : 'This device\u2019s key is not recognised. Set up this device again, then retry.';
+      ? 'We don\u2019t recognise this phone\u2019s secure sign-in. Set up this phone again from Your devices, or turn off \u201CSign in with this device\u201D to use your PIN only.'
+      : 'We don\u2019t recognise this phone\u2019s secure sign-in. Set up this phone again from Your devices, then retry.';
   }
   if (apiErr.code === 'SIGNATURE_REQUIRED') {
-    return 'This phone is set up for device sign-in. Turn on \u201CSign in with this device\u201D and try again.';
+    return 'This phone is set up for secure sign-in. Turn on \u201CSign in with this device\u201D and try again.';
   }
   if (context === 'login' && apiErr.code === 'STEP_UP_INVALID') {
-    return 'Device sign-in did not verify. Try again, or turn off \u201CSign in with this device\u201D to use your PIN only.';
+    return 'We couldn\u2019t confirm it\u2019s you. Try again, or turn off \u201CSign in with this device\u201D to use your PIN only.';
   }
   return errorMessage(err) || (context === 'login' ? 'Login failed. Please try again.' : 'Could not confirm this action.');
 }
@@ -54,8 +54,8 @@ export function deviceFailureMessage(err: unknown, context: DeviceFailureContext
 function showNeedsTrustedDevice(): void {
   Toast.show({
     type: 'error',
-    text1: 'This action needs a trusted device',
-    text2: 'Set up this device first, then try again.',
+    text1: 'This needs a phone that\u2019s set up',
+    text2: 'Open Your devices, tap \u201CSet up this phone\u201D, then try again.',
   });
 }
 
@@ -89,24 +89,32 @@ export async function loginWithDevice(values: LoginRequest & { useDevice?: boole
  * the key but failed to reach the server.
  */
 export async function enrollThisDevice(email: string): Promise<{ deviceRowId: number }> {
-  if (!email) throw new ApiError('Sign in again to set up this device.', 401, 'UNAUTHORIZED');
+  if (!email) throw new ApiError('Sign in again to set up this phone.', 401, 'UNAUTHORIZED');
 
   // Look the row up first so a failure here never leaves a key behind.
   const { devices } = await listMyDevices();
   const current = devices.find((d) => d.current);
   if (!current) {
-    throw new ApiError('This device is not registered yet. Sign out, sign in again, then retry.', 404, 'NOT_FOUND');
+    throw new ApiError('This phone isn\u2019t registered yet. Sign out, sign in again, then retry.', 404, 'NOT_FOUND');
   }
   if (current.revokedAt) {
-    throw new ApiError('A manager denied this device. Ask them to approve it again.', 403, 'DEVICE_DENIED');
+    throw new ApiError('A manager has blocked this phone. Ask them to approve it again.', 403, 'DEVICE_DENIED');
   }
 
-  const { publicKeyPem } = await generateAndStore(email);
+  const prompt = { title: 'Set up this phone', subtitle: 'Confirm it\u2019s you to secure this phone' };
+  let { publicKeyPem } = await generateAndStore(email);
   const { nonce } = await authApi.getChallenge();
-  const signature = await sign(email, nonce, {
-    title: 'Set up this device',
-    subtitle: 'Confirm to use this phone for secure sign-in',
-  });
+  let signature: string;
+  try {
+    signature = await sign(email, nonce, prompt);
+  } catch (err) {
+    // The phone invalidates a key when its lock changes or a new fingerprint is added. The dead key still
+    // exists under the same name, so "set up again" would reuse it and fail forever: replace it once.
+    if (!(err instanceof DeviceKeyError) || err.code !== 'KEY_MISSING') throw err;
+    deleteKey(email);
+    ({ publicKeyPem } = await generateAndStore(email));
+    signature = await sign(email, nonce, prompt);
+  }
   await authApi.registerDeviceKey(current.id, { publicKey: publicKeyPem, signature, nonce });
   return { deviceRowId: current.id };
 }
@@ -147,7 +155,7 @@ export async function performStepUpForScope(scope: string, pin: string): Promise
     const { nonce } = await authApi.getChallenge();
     const signature = await sign(email, nonce, {
       title: 'Confirm this action',
-      subtitle: 'Use your fingerprint or phone passcode',
+      subtitle: 'Use your fingerprint, face or phone screen lock',
     });
     const granted = await authApi.stepUp({ pin, scope, signature, nonce });
     return granted.token;

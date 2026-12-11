@@ -1,4 +1,4 @@
-import type { OperatingHourDraft, OperatingHourSlot, ProfileResponse, UpdateProfileRequest } from './types';
+import type { LogoUploadFile, OperatingHourDraft, OperatingHourSlot, ProfileResponse, UpdateProfileRequest } from './types';
 
 /** Web DAYS_OF_WEEK order: index = dayOfWeek (0 = Monday … 6 = Sunday). */
 export const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
@@ -97,4 +97,29 @@ export function buildProfilePayload(profile: ProfileResponse, overrides: { user?
       ...overrides.pharmacy,
     },
   };
+}
+
+/** The backend's logo limit (src/utils/single-image-upload.js). It is exclusive: a file of exactly this size is refused. */
+export const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+
+const EXT_TO_MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif' };
+
+/**
+ * Turns a picked image into the file we upload, or says why it cannot be used.
+ *
+ * The backend accepts only .jpg/.jpeg/.png and checks BOTH the extension and the MIME type. The picker's
+ * own file name is not trustworthy (an edited iPhone photo can still be named IMG_0001.HEIC), so the
+ * name is always rebuilt from the real type.
+ */
+export function buildLogoFile(asset: { uri: string; mimeType?: string | null; fileName?: string | null; fileSize?: number | null }): { ok: true; file: LogoUploadFile } | { ok: false; message: string } {
+  if (asset.fileSize && asset.fileSize >= MAX_LOGO_BYTES) return { ok: false, message: 'Image size must be less than 5MB' };
+
+  const declared = asset.mimeType?.toLowerCase().trim();
+  const fromName = (asset.fileName ?? asset.uri.split('?')[0] ?? '').split('.').pop()?.toLowerCase() ?? '';
+  let type = declared || EXT_TO_MIME[fromName] || 'image/jpeg';
+  if (type === 'image/jpg') type = 'image/jpeg';
+
+  if (!type.startsWith('image/')) return { ok: false, message: 'Please select an image file' };
+  if (type !== 'image/jpeg' && type !== 'image/png') return { ok: false, message: 'Please choose a JPG or PNG image.' };
+  return { ok: true, file: { uri: asset.uri, type, name: type === 'image/png' ? 'logo.png' : 'logo.jpg' } };
 }

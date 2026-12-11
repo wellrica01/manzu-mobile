@@ -12,7 +12,7 @@ import {
   performStepUpForScope,
   requestStepUpForScope,
 } from '../deviceAuth';
-import { DeviceKeyError, generateAndStore, hasKey, sign } from '../deviceKey';
+import { DeviceKeyError, deleteKey, generateAndStore, hasKey, sign } from '../deviceKey';
 import { performStepUp, requestStepUp } from '../stepUpStore';
 import { useSession } from '../store';
 
@@ -35,7 +35,7 @@ jest.mock('../deviceKey', () => {
       this.code = code;
     }
   }
-  return { DeviceKeyError, hasKey: jest.fn(), sign: jest.fn(), generateAndStore: jest.fn() };
+  return { DeviceKeyError, hasKey: jest.fn(), sign: jest.fn(), generateAndStore: jest.fn(), deleteKey: jest.fn() };
 });
 
 const m = {
@@ -48,6 +48,7 @@ const m = {
   hasKey: hasKey as jest.Mock,
   sign: sign as jest.Mock,
   generate: generateAndStore as jest.Mock,
+  deleteKey: deleteKey as jest.Mock,
 };
 
 const EMAIL = 'ada@pharm.ng';
@@ -136,6 +137,22 @@ describe('enrollThisDevice', () => {
     expect(m.api.registerDeviceKey).not.toHaveBeenCalled();
   });
 
+  it('an invalidated key (new fingerprint, lock changed) is deleted and replaced once, then registered', async () => {
+    m.sign.mockRejectedValueOnce(new DeviceKeyError('KEY_MISSING', 'reset')).mockResolvedValueOnce('bmV3');
+    m.generate.mockResolvedValueOnce({ publicKeyPem: 'OLD', created: false }).mockResolvedValueOnce({ publicKeyPem: 'NEW', created: true });
+    await expect(enrollThisDevice(EMAIL)).resolves.toEqual({ deviceRowId: 9 });
+    expect(m.deleteKey).toHaveBeenCalledWith(EMAIL);
+    expect(m.generate).toHaveBeenCalledTimes(2);
+    expect(m.api.registerDeviceKey).toHaveBeenCalledWith(9, { publicKey: 'NEW', signature: 'bmV3', nonce: 'n-1' });
+  });
+
+  it('a second failure after the replacement is surfaced, not looped', async () => {
+    m.sign.mockRejectedValue(new DeviceKeyError('KEY_MISSING', 'reset'));
+    await expect(enrollThisDevice(EMAIL)).rejects.toMatchObject({ code: 'KEY_MISSING' });
+    expect(m.deleteKey).toHaveBeenCalledTimes(1);
+    expect(m.api.registerDeviceKey).not.toHaveBeenCalled();
+  });
+
   it('needs a signed-in email', async () => {
     await expect(enrollThisDevice('')).rejects.toMatchObject({ status: 401 });
     expect(m.listMyDevices).not.toHaveBeenCalled();
@@ -152,7 +169,7 @@ describe('requestStepUpForScope', () => {
     m.hasKey.mockReturnValue(false);
     await expect(requestStepUpForScope(T3)).resolves.toBeNull();
     expect(m.requestStepUp).not.toHaveBeenCalled();
-    expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text1: 'This action needs a trusted device' }));
+    expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text1: 'This needs a phone that\u2019s set up' }));
   });
 
   it('T3 scope with a key: asks for the PIN', async () => {
@@ -194,7 +211,7 @@ describe('performStepUpForScope', () => {
   it('T3 revoked key (SIGNATURE_INVALID): tells the person to set the device up again', async () => {
     m.api.stepUp.mockRejectedValue(new ApiError('Device not available', 403, 'SIGNATURE_INVALID'));
     await expect(performStepUpForScope(T3, '123456')).resolves.toBeNull();
-    expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ text1: expect.stringContaining('not recognised') }));
+    expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ text1: expect.stringContaining('recognise this phone') }));
   });
 
   it('T3 wrong PIN (STEP_UP_INVALID): shows the server message', async () => {

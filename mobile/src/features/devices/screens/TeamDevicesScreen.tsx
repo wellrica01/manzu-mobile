@@ -91,9 +91,7 @@ export function TeamDevicesScreen() {
   return (
     <Screen edges={[]} refreshing={devices.isRefetching} onRefresh={() => void devices.refetch()} dataUpdatedAt={devices.dataUpdatedAt || undefined}>
       <View style={styles.header}>
-        <Text size="2xl" weight="bold" color={colors.gray900}>
-          Team devices
-        </Text>
+        {/* No heading: the native header already says "Team devices". */}
         <Text color={colors.gray600}>Approve or deny new devices for your staff</Text>
       </View>
 

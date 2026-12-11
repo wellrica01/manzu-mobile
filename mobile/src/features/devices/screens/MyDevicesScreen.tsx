@@ -54,9 +54,7 @@ export function MyDevicesScreen() {
   return (
     <Screen edges={[]} refreshing={devices.isRefetching} onRefresh={() => void devices.refetch()} dataUpdatedAt={devices.dataUpdatedAt || undefined}>
       <View style={styles.header}>
-        <Text size="2xl" weight="bold" color={colors.gray900}>
-          Your devices
-        </Text>
+        {/* No heading: the native header already says "Your devices". */}
         <Text color={colors.gray600}>Devices signed in to your account</Text>
       </View>
 

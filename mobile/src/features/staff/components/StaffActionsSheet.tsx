@@ -78,7 +78,7 @@ export function StaffActionsSheet({
   const confirmTransfer = () =>
     Alert.alert(
       'Make ' + user.name + ' the manager?',
-      'You will become a pharmacist and both of you will be signed out. You will confirm with your PIN and this phone\u2019s fingerprint or passcode.',
+      'You will become a pharmacist and both of you will be signed out. You will confirm with your PIN and your phone\u2019s fingerprint, face or screen lock.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
